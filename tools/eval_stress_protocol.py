@@ -16,6 +16,7 @@ import torch
 from rgbt.common import canonical, digest, manifest, read_json, sha256, write_json
 from rgbt.data import load_pair, verify_files
 from rgbt.model import build_model, load_segmentation
+from rgbt.b3_modules import ARMS, attach_variant, gate_architecture_from_run
 from rgbt.robustness import all_scores, condition_list, confusion, corrupt as legacy_corrupt, sample_seed
 from rgbt.runtime import code_identity, model_state_sha
 from eval_robust import predict_logits
@@ -267,6 +268,14 @@ def run(args):
     names=names_for_split(meta,split,args.split_file)
     if not names or len(set(names))!=len(names):raise ValueError('划分为空或ID重复')
     weight_sha=sha256(args.checkpoint);frozen=None;out=Path(args.output)
+    checkpoint_meta=torch.load(args.checkpoint,map_location='cpu',weights_only=True)
+    checkpoint_run=checkpoint_meta.get('run',{}) if isinstance(checkpoint_meta,dict) else {}
+    checkpoint_arm=checkpoint_run.get('arm')
+    if checkpoint_arm is not None and checkpoint_arm not in ARMS:
+        raise ValueError('检查点包含未知arm，拒绝按原模型静默加载')
+    checkpoint_seed=checkpoint_run.get('config',{}).get('seed',42)
+    checkpoint_gate_architecture=gate_architecture_from_run(checkpoint_run)
+    del checkpoint_meta
     if p['phase']=='sealed':
         frozen=read_json(args.freeze_record);copy=dict(frozen);saved=copy.pop('payload_sha256')
         if digest(copy)!=saved:raise ValueError('冻结登记payload校验失败')
@@ -277,7 +286,7 @@ def run(args):
         if roster.get(args.run_id)!=weight_sha:raise ValueError('run ID/权重未预先登记')
         if str(out.resolve())!=frozen['campaign_output']:raise ValueError('封存输出必须使用登记的同一评测活动目录')
         out=out/args.run_id
-    identity=dict(protocol=p['protocol'],protocol_sha256=digest(p),protocol_file_sha256=sha256(args.protocol),
+    identity=dict(arm=checkpoint_arm or 'CMX_B0',gate_architecture=checkpoint_gate_architecture,protocol=p['protocol'],protocol_sha256=digest(p),protocol_file_sha256=sha256(args.protocol),
         checkpoint_sha256=weight_sha,manifest_sha256=meta['manifest_sha256'],legacy_code_sha256=code_identity(),
         generator_sha256=sha256(__file__),split=split,split_ids_sha256=digest(names),
         split_file_sha256=sha256(args.split_file) if args.split_file else None,
@@ -293,7 +302,9 @@ def run(args):
     torch.backends.cuda.matmul.allow_tf32=False;torch.backends.cudnn.allow_tf32=False
     torch.backends.cudnn.benchmark=False;torch.backends.cudnn.deterministic=True
     torch.use_deterministic_algorithms(True,warn_only=True);torch.manual_seed(p['seed'])
-    model=build_model(len(meta['class_names']));load_segmentation(model,args.checkpoint);model.to(args.device).eval()
+    model=build_model(len(meta['class_names']))
+    if checkpoint_arm is not None:model=attach_variant(model,checkpoint_arm,checkpoint_seed,gate_architecture=checkpoint_gate_architecture)
+    load_segmentation(model,args.checkpoint);model.to(args.device).eval()
     before=model_state_sha(model);reports=[]
     for name,level in cases:
         target=out/f'condition_{name}_{level}.json'

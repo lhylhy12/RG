@@ -1,0 +1,390 @@
+{
+  "source": "user pasted focused diagnostic source_summary.txt; raw source_report/CSV/identity not supplied",
+  "dataset": "mfnet",
+  "split": "val",
+  "samples": 392,
+  "preview_only": false,
+  "checkpoint_arm": "B1",
+  "parameter_updates_reported": 0,
+  "BN_updates_reported": 0,
+  "elapsed_seconds_reported": 1029.9,
+  "protocol": {
+    "precision": "fp32",
+    "resolution": "native",
+    "scales": [
+      1.0
+    ],
+    "horizontal_flip": false,
+    "FRM_stages": [
+      1,
+      2
+    ],
+    "FRM_cut": "direct bad-to-healthy only; reverse and FFM retained",
+    "FFM_stages": [
+      1,
+      2
+    ],
+    "cross_zero_target": "residual",
+    "FFM_zero": "end_proj residuals and channel_embed branch; norms/residual projection kept",
+    "FRM_FFM_interventions_combined": false
+  },
+  "clean": [
+    {
+      "profile": "native",
+      "mIoU9_percent": 64.4967,
+      "delta_vs_native_pp": 0
+    },
+    {
+      "profile": "cut_s12_rgb",
+      "mIoU9_percent": 64.2183,
+      "delta_vs_native_pp": -0.2784
+    },
+    {
+      "profile": "cut_s12_thermal",
+      "mIoU9_percent": 61.0931,
+      "delta_vs_native_pp": -3.4036
+    },
+    {
+      "profile": "ffm_cp0_ce1",
+      "mIoU9_percent": 64.2478,
+      "delta_vs_native_pp": -0.2489
+    },
+    {
+      "profile": "ffm_cp1_ce0",
+      "mIoU9_percent": 64.0401,
+      "delta_vs_native_pp": -0.4566
+    },
+    {
+      "profile": "ffm_cp0_ce0",
+      "mIoU9_percent": 63.3732,
+      "delta_vs_native_pp": -1.1235
+    }
+  ],
+  "FRM": [
+    {
+      "condition": "thermal_only",
+      "severity": 0,
+      "healthy": "thermal",
+      "native_percent": 51.7419,
+      "cut_percent": 51.4979,
+      "delta_pp": -0.2441,
+      "clean_delta_pp": -3.4036,
+      "clean_adjusted_delta_pp": 3.1595,
+      "B0_corresponding_cut_delta_pp": -0.5289
+    },
+    {
+      "condition": "rgb_only",
+      "severity": 0,
+      "healthy": "rgb",
+      "native_percent": 59.8747,
+      "cut_percent": 59.8303,
+      "delta_pp": -0.0444,
+      "clean_delta_pp": -0.2784,
+      "clean_adjusted_delta_pp": 0.234,
+      "B0_corresponding_cut_delta_pp": 1.1867
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 3,
+      "healthy": "thermal",
+      "native_percent": 58.5518,
+      "cut_percent": 56.3882,
+      "delta_pp": -2.1636,
+      "clean_delta_pp": -3.4036,
+      "clean_adjusted_delta_pp": 1.24,
+      "B0_corresponding_cut_delta_pp": -1.947
+    },
+    {
+      "condition": "low_light",
+      "severity": 3,
+      "healthy": "thermal",
+      "native_percent": 59.3322,
+      "cut_percent": 56.496,
+      "delta_pp": -2.8363,
+      "clean_delta_pp": -3.4036,
+      "clean_adjusted_delta_pp": 0.5673,
+      "B0_corresponding_cut_delta_pp": -2.3673
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 3,
+      "healthy": "rgb",
+      "native_percent": 61.3884,
+      "cut_percent": 61.5951,
+      "delta_pp": 0.2067,
+      "clean_delta_pp": -0.2784,
+      "clean_adjusted_delta_pp": 0.4852,
+      "B0_corresponding_cut_delta_pp": 1.6557
+    }
+  ],
+  "healthy_relL2": {
+    "entry_order": [
+      "S1_pre",
+      "S1_post",
+      "S2_pre",
+      "S2_post",
+      "S3_pre",
+      "S3_post",
+      "S4_pre",
+      "S4_post"
+    ],
+    "values": {
+      "thermal_only": {
+        "native": [
+          0,
+          0.309362,
+          0.417014,
+          0.592653,
+          0.621886,
+          0.7092,
+          0.536326,
+          0.518581
+        ],
+        "cut_native_clean": [
+          0,
+          0.288463,
+          0.372142,
+          0.578744,
+          0.61902,
+          0.704301,
+          0.536826,
+          0.518914
+        ],
+        "cut_matched_clean": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.380953,
+          0.30118,
+          0.322041
+        ]
+      },
+      "rgb_only": {
+        "native": [
+          0,
+          0.11687,
+          0.133925,
+          0.372362,
+          0.349884,
+          0.446524,
+          0.328659,
+          0.322318
+        ],
+        "cut_native_clean": [
+          0,
+          0.109371,
+          0.117444,
+          0.376918,
+          0.352226,
+          0.445416,
+          0.331339,
+          0.324366
+        ],
+        "cut_matched_clean": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.27309,
+          0.200974,
+          0.2149
+        ]
+      },
+      "motion_blur": {
+        "native": [
+          0,
+          0.251038,
+          0.284456,
+          0.507106,
+          0.463726,
+          0.546614,
+          0.39053,
+          0.376236
+        ],
+        "cut_native_clean": [
+          0,
+          0.288463,
+          0.372142,
+          0.578744,
+          0.61902,
+          0.595825,
+          0.443679,
+          0.413871
+        ],
+        "cut_matched_clean": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.311267,
+          0.217826,
+          0.232036
+        ]
+      },
+      "low_light": {
+        "native": [
+          0,
+          0.269103,
+          0.296226,
+          0.472288,
+          0.461313,
+          0.524099,
+          0.380189,
+          0.368404
+        ],
+        "cut_native_clean": [
+          0,
+          0.288463,
+          0.372142,
+          0.578744,
+          0.61902,
+          0.596858,
+          0.448825,
+          0.421523
+        ],
+        "cut_matched_clean": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.296656,
+          0.209711,
+          0.226998
+        ]
+      },
+      "thermal_noise": {
+        "native": [
+          0,
+          0.138663,
+          0.114453,
+          0.348383,
+          0.292088,
+          0.375806,
+          0.26409,
+          0.25829
+        ],
+        "cut_native_clean": [
+          0,
+          0.109371,
+          0.117444,
+          0.376918,
+          0.352226,
+          0.394643,
+          0.285068,
+          0.274144
+        ],
+        "cut_matched_clean": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.235304,
+          0.156841,
+          0.168585
+        ]
+      }
+    },
+    "native_matched_clean_equals_native_clean": true
+  },
+  "FFM": [
+    {
+      "condition": "clean",
+      "severity": 0,
+      "cp1_ce1": 64.4967,
+      "cp0_ce1": 64.2478,
+      "cp1_ce0": 64.0401,
+      "cp0_ce0": 63.3732,
+      "reported_deltas_pp": [
+        -0.2489,
+        -0.4566,
+        -1.1235
+      ],
+      "reported_interaction_pp": -0.418
+    },
+    {
+      "condition": "thermal_only",
+      "severity": 0,
+      "cp1_ce1": 51.7419,
+      "cp0_ce1": 51.7127,
+      "cp1_ce0": 51.7577,
+      "cp0_ce0": 51.579,
+      "reported_deltas_pp": [
+        -0.0292,
+        0.0157,
+        -0.1629
+      ],
+      "reported_interaction_pp": -0.1494
+    },
+    {
+      "condition": "rgb_only",
+      "severity": 0,
+      "cp1_ce1": 59.8747,
+      "cp0_ce1": 59.594,
+      "cp1_ce0": 59.5803,
+      "cp0_ce0": 59.1738,
+      "reported_deltas_pp": [
+        -0.2808,
+        -0.2945,
+        -0.7009
+      ],
+      "reported_interaction_pp": -0.1256
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 3,
+      "cp1_ce1": 58.5518,
+      "cp0_ce1": 58.3975,
+      "cp1_ce0": 58.2357,
+      "cp0_ce0": 57.666,
+      "reported_deltas_pp": [
+        -0.1543,
+        -0.316,
+        -0.8857
+      ],
+      "reported_interaction_pp": -0.4154
+    },
+    {
+      "condition": "low_light",
+      "severity": 3,
+      "cp1_ce1": 59.3322,
+      "cp0_ce1": 59.3226,
+      "cp1_ce0": 59.182,
+      "cp0_ce0": 58.8986,
+      "reported_deltas_pp": [
+        -0.0097,
+        -0.1502,
+        -0.4337
+      ],
+      "reported_interaction_pp": -0.2738
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 3,
+      "cp1_ce1": 61.3884,
+      "cp0_ce1": 60.94,
+      "cp1_ce0": 60.8731,
+      "cp0_ce0": 60.1447,
+      "reported_deltas_pp": [
+        -0.4484,
+        -0.5152,
+        -1.2437
+      ],
+      "reported_interaction_pp": -0.28
+    }
+  ],
+  "notes": [
+    "Native mIoU values match the earlier user B1 summary at displayed precision, not an independent raw confusion-matrix audit.",
+    "Use reported deltas/interaction from the source, which used unrounded metrics; differences of displayed4-decimal values can differ by0.0001pp.",
+    "Matched-Clean zero early-stage drift under cut is structural disconnection, not evidence of improved semantics.",
+    "Four of five FRM cuts lose accuracy; 14 of15 damaged FFM grid alternatives lose accuracy; only+0.0157pp positive.",
+    "Negative factorial interaction means non-additivity at this metric; not proof of positive synergy, harmful mixing or independence.",
+    "Only early two stages and five conditions tested; pure cross_attn-only, glare/patch_drop and later stages were not tested here.",
+    "Frozen ablation does not set a mathematical ceiling on retrained architectures."
+  ]
+}

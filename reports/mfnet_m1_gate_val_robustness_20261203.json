@@ -1,0 +1,186 @@
+{
+  "source": "user pasted two source_summary.txt reports; first assigned Static and second Gate according to prior command order",
+  "arm": "M1_gate",
+  "arm_assignment_inferred_from_message_order": true,
+  "gate_architecture": "not supplied in summary",
+  "dataset": "mfnet",
+  "split": "val",
+  "samples": 392,
+  "metric": "mIoU9_percent",
+  "condition_values_reported_decimal_places": 4,
+  "inference": {
+    "precision": "fp32",
+    "scales": [
+      1.0
+    ],
+    "horizontal_flip": false,
+    "resolution": "native",
+    "missing": "zero normalized input tensor"
+  },
+  "conditions": [
+    {
+      "condition": "clean",
+      "severity": 0,
+      "overall": 61.9836,
+      "drop_from_clean_pp": 0.0,
+      "B1_overall": 64.4967,
+      "gain_vs_B1_pp": -2.5131
+    },
+    {
+      "condition": "rgb_only",
+      "severity": 0,
+      "overall": 58.5803,
+      "drop_from_clean_pp": 3.4033,
+      "B1_overall": 59.8747,
+      "gain_vs_B1_pp": -1.2944
+    },
+    {
+      "condition": "thermal_only",
+      "severity": 0,
+      "overall": 52.8025,
+      "drop_from_clean_pp": 9.1811,
+      "B1_overall": 51.7419,
+      "gain_vs_B1_pp": 1.0606
+    },
+    {
+      "condition": "low_light",
+      "severity": 1,
+      "overall": 61.9691,
+      "drop_from_clean_pp": 0.0145,
+      "B1_overall": 64.3308,
+      "gain_vs_B1_pp": -2.3617
+    },
+    {
+      "condition": "low_light",
+      "severity": 2,
+      "overall": 60.862,
+      "drop_from_clean_pp": 1.1216,
+      "B1_overall": 62.7843,
+      "gain_vs_B1_pp": -1.9223
+    },
+    {
+      "condition": "low_light",
+      "severity": 3,
+      "overall": 57.1893,
+      "drop_from_clean_pp": 4.7943,
+      "B1_overall": 59.3322,
+      "gain_vs_B1_pp": -2.1429
+    },
+    {
+      "condition": "glare",
+      "severity": 1,
+      "overall": 61.944,
+      "drop_from_clean_pp": 0.0396,
+      "B1_overall": 64.2335,
+      "gain_vs_B1_pp": -2.2895
+    },
+    {
+      "condition": "glare",
+      "severity": 2,
+      "overall": 61.3426,
+      "drop_from_clean_pp": 0.641,
+      "B1_overall": 64.1589,
+      "gain_vs_B1_pp": -2.8163
+    },
+    {
+      "condition": "glare",
+      "severity": 3,
+      "overall": 59.4483,
+      "drop_from_clean_pp": 2.5353,
+      "B1_overall": 63.0102,
+      "gain_vs_B1_pp": -3.5619
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 1,
+      "overall": 61.3975,
+      "drop_from_clean_pp": 0.5861,
+      "B1_overall": 63.2315,
+      "gain_vs_B1_pp": -1.834
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 2,
+      "overall": 58.8539,
+      "drop_from_clean_pp": 3.1297,
+      "B1_overall": 59.6555,
+      "gain_vs_B1_pp": -0.8016
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 3,
+      "overall": 56.6615,
+      "drop_from_clean_pp": 5.3221,
+      "B1_overall": 58.5518,
+      "gain_vs_B1_pp": -1.8903
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 1,
+      "overall": 60.864,
+      "drop_from_clean_pp": 1.1196,
+      "B1_overall": 63.7081,
+      "gain_vs_B1_pp": -2.8441
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 2,
+      "overall": 59.7059,
+      "drop_from_clean_pp": 2.2777,
+      "B1_overall": 62.1245,
+      "gain_vs_B1_pp": -2.4186
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 3,
+      "overall": 59.3737,
+      "drop_from_clean_pp": 2.6099,
+      "B1_overall": 61.3884,
+      "gain_vs_B1_pp": -2.0147
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 1,
+      "overall": 61.772,
+      "drop_from_clean_pp": 0.2116,
+      "B1_overall": 64.2002,
+      "gain_vs_B1_pp": -2.4282
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 2,
+      "overall": 61.1078,
+      "drop_from_clean_pp": 0.8758,
+      "B1_overall": 63.6791,
+      "gain_vs_B1_pp": -2.5713
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 3,
+      "overall": 60.6816,
+      "drop_from_clean_pp": 1.302,
+      "B1_overall": 63.279,
+      "gain_vs_B1_pp": -2.5974
+    }
+  ],
+  "aggregates_fraction": {
+    "Avg-Missing_including_clean": 0.5778881293025321,
+    "Missing_only_mean": 0.5569142915999007,
+    "Degraded_mean_selected_conditions_levels": 0.6021155011177495
+  },
+  "aggregate_gains_vs_B1_pp": {
+    "Avg-Missing_including_clean": -0.915655112166891,
+    "Missing_only_mean": -0.11690630383323075,
+    "Degraded_mean_selected_conditions_levels": -2.2996373642949375
+  },
+  "improved_condition_count": 1,
+  "worse_condition_count": 17,
+  "B1_reference_file": "mfnet_b1_val_robustness_20261203.json",
+  "B1_reference_file_sha256": "cd36a9d16e263edb938c8aecdd3edd35975bca78d51e9961e56b799037ad7f95",
+  "notes": [
+    "Descriptive single-checkpoint development-set result, not multi-seed significance or sealed-unseen/test evaluation.",
+    "Summary does not include per-class/per-image matrices, checkpoint SHA or full run identity; actual gate version must come from run.json/checkpoint.",
+    "Compare absolute mIoU with B1; smaller drop from a lower own-Clean baseline is not an absolute gain.",
+    "Static keeps FRM outputs for FFM but isolates downstream early encoding; Gate also changes FFM inputs."
+  ]
+}

@@ -1,0 +1,184 @@
+{
+  "source": "user pasted source_summary.txt; summary numbers, no raw confusion matrices/identity supplied",
+  "arm": "B1",
+  "dataset": "mfnet",
+  "split": "val",
+  "samples": 392,
+  "metric": "mIoU9_percent",
+  "condition_values_reported_decimal_places": 4,
+  "inference": {
+    "precision": "fp32",
+    "scales": [
+      1.0
+    ],
+    "horizontal_flip": false,
+    "resolution": "native",
+    "missing": "zero normalized input tensor"
+  },
+  "conditions": [
+    {
+      "condition": "clean",
+      "severity": 0,
+      "overall": 64.4967,
+      "drop_from_clean_pp": 0.0,
+      "B0_overall": 62.9259,
+      "gain_vs_B0_pp": 1.5708
+    },
+    {
+      "condition": "rgb_only",
+      "severity": 0,
+      "overall": 59.8747,
+      "drop_from_clean_pp": 4.622,
+      "B0_overall": 53.0475,
+      "gain_vs_B0_pp": 6.8272
+    },
+    {
+      "condition": "thermal_only",
+      "severity": 0,
+      "overall": 51.7419,
+      "drop_from_clean_pp": 12.7548,
+      "B0_overall": 34.9313,
+      "gain_vs_B0_pp": 16.8106
+    },
+    {
+      "condition": "low_light",
+      "severity": 1,
+      "overall": 64.3308,
+      "drop_from_clean_pp": 0.1659,
+      "B0_overall": 61.6748,
+      "gain_vs_B0_pp": 2.656
+    },
+    {
+      "condition": "low_light",
+      "severity": 2,
+      "overall": 62.7843,
+      "drop_from_clean_pp": 1.7124,
+      "B0_overall": 58.0087,
+      "gain_vs_B0_pp": 4.7756
+    },
+    {
+      "condition": "low_light",
+      "severity": 3,
+      "overall": 59.3322,
+      "drop_from_clean_pp": 5.1645,
+      "B0_overall": 48.8412,
+      "gain_vs_B0_pp": 10.491
+    },
+    {
+      "condition": "glare",
+      "severity": 1,
+      "overall": 64.2335,
+      "drop_from_clean_pp": 0.2632,
+      "B0_overall": 60.9555,
+      "gain_vs_B0_pp": 3.278
+    },
+    {
+      "condition": "glare",
+      "severity": 2,
+      "overall": 64.1589,
+      "drop_from_clean_pp": 0.3378,
+      "B0_overall": 59.9976,
+      "gain_vs_B0_pp": 4.1613
+    },
+    {
+      "condition": "glare",
+      "severity": 3,
+      "overall": 63.0102,
+      "drop_from_clean_pp": 1.4865,
+      "B0_overall": 57.5013,
+      "gain_vs_B0_pp": 5.5089
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 1,
+      "overall": 63.2315,
+      "drop_from_clean_pp": 1.2652,
+      "B0_overall": 60.925,
+      "gain_vs_B0_pp": 2.3065
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 2,
+      "overall": 59.6555,
+      "drop_from_clean_pp": 4.8412,
+      "B0_overall": 56.1883,
+      "gain_vs_B0_pp": 3.4672
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 3,
+      "overall": 58.5518,
+      "drop_from_clean_pp": 5.9449,
+      "B0_overall": 52.1509,
+      "gain_vs_B0_pp": 6.4009
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 1,
+      "overall": 63.7081,
+      "drop_from_clean_pp": 0.7886,
+      "B0_overall": 58.3119,
+      "gain_vs_B0_pp": 5.3962
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 2,
+      "overall": 62.1245,
+      "drop_from_clean_pp": 2.3722,
+      "B0_overall": 56.02,
+      "gain_vs_B0_pp": 6.1045
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 3,
+      "overall": 61.3884,
+      "drop_from_clean_pp": 3.1083,
+      "B0_overall": 54.453,
+      "gain_vs_B0_pp": 6.9354
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 1,
+      "overall": 64.2002,
+      "drop_from_clean_pp": 0.2965,
+      "B0_overall": 62.1974,
+      "gain_vs_B0_pp": 2.0028
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 2,
+      "overall": 63.6791,
+      "drop_from_clean_pp": 0.8176,
+      "B0_overall": 60.6584,
+      "gain_vs_B0_pp": 3.0207
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 3,
+      "overall": 63.279,
+      "drop_from_clean_pp": 1.2177,
+      "B0_overall": 58.1904,
+      "gain_vs_B0_pp": 5.0886
+    }
+  ],
+  "aggregates_fraction": {
+    "Avg-Missing_including_clean": 0.587044680424201,
+    "Missing_only_mean": 0.558083354638233,
+    "Degraded_mean_selected_conditions_levels": 0.6251118747606988
+  },
+  "aggregate_gains_vs_B0_pp": {
+    "Avg-Missing_including_clean": 8.40291219740319,
+    "Missing_only_mean": 11.818953553729067,
+    "Degraded_mean_selected_conditions_levels": 4.772903506760429
+  },
+  "B0_reference_file": "mfnet_b0_val_robustness_20261203.json",
+  "B0_reference_file_sha256": "c8113821f9dd0a4681eb22830c23a914aa66a98a563a2eed59ddfbd93274276c",
+  "notes": [
+    "All18 reported condition mIoUs exceed B0; no clean-vs-robustness sacrifice observed in this val summary.",
+    "Descriptive single-seed development-set comparison, not a significance estimate or held-out-test claim.",
+    "This recipe includes multiple augmentations and new stateless geometry RNG; no component-specific causal attribution from this combined arm.",
+    "Synthetic development corruption families overlap training augmentation; not sealed unseen-family evaluation.",
+    "Future M1 comparisons must use B1 as the strong baseline and check run identities/card configuration.",
+    "Per-class mechanisms, paired correction/harm pixels, model state and identical corruption hashes cannot be independently audited from summary alone."
+  ]
+}

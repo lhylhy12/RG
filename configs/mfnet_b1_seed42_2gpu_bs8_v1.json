@@ -1,0 +1,86 @@
+{
+  "protocol": "cmx_b1_paired_strong_v1",
+  "dataset": "mfnet",
+  "seed": 42,
+  "classes": 9,
+  "crop_size": [
+    480,
+    640
+  ],
+  "global_batch": 8,
+  "epochs": 500,
+  "lr": 6e-05,
+  "weight_decay": 0.01,
+  "lr_power": 0.9,
+  "warmup_epochs": 10,
+  "train_scales": [
+    0.5,
+    0.75,
+    1,
+    1.25,
+    1.5,
+    1.75
+  ],
+  "workers_per_rank": 4,
+  "eval_every": 25,
+  "selection": "best_clean_val_mIoU9",
+  "precision": "fp16",
+  "pretrained_sha256": "ced22617efb7bae3c34ad0a80f20a9b8afb4d27368cb0835a23456baa9d0e092",
+  "purpose": "B1/M1_static/M1_gate shared recipe, initialization and 2GPU BS8 budget",
+  "persistent_workers": true,
+  "prefetch_factor": 2,
+  "cudnn_benchmark": true,
+  "allow_tf32": true,
+  "deterministic": false,
+  "strong_augment": {
+    "clean_probability": 0.5,
+    "kind_probabilities": {
+      "dropout": 0.4,
+      "global": 0.3,
+      "local": 0.3
+    },
+    "rgb_gamma": [
+      1.2,
+      3.0
+    ],
+    "rgb_gain": [
+      0.65,
+      1.0
+    ],
+    "rgb_noise_sigma": [
+      0.005,
+      0.06
+    ],
+    "thermal_noise_sigma": [
+      0.01,
+      0.1
+    ],
+    "blur_kernels": [
+      3,
+      5,
+      7,
+      11,
+      15,
+      21
+    ],
+    "cutout_area_fraction": [
+      0.03,
+      0.25
+    ],
+    "glare_radius_fraction": [
+      0.08,
+      0.25
+    ],
+    "glare_strength": [
+      0.5,
+      1.0
+    ],
+    "reserved_families": [
+      "rain_streak",
+      "jpeg",
+      "thermal_contrast",
+      "thermal_local_inversion",
+      "thermal_fpn"
+    ]
+  }
+}
