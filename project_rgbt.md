@@ -303,3 +303,91 @@ CUDA_VISIBLE_DEVICES=0 python -u eval_robust.py \
 3级带噪热像54.4530%仍高于整路热像置零53.0475%（+1.4055pp）；3级低光48.8412%仍高于RGB置零34.9313%（+13.9099pp）。因此没有证据支持检测到退化就硬关闭整路；不排除在不同训练策略下可靠性融合有效。
 
 下一步建议先只验证同架构、同初始化和同预算的训练期模态随机失活，保留完整双模态样本、不同时清空两路，再判断是否增加退化增强与新模块。开发/消融依据val，test结果冻结。缺失均值必须结合clean退化一起报告，不靠过度牺牲clean换均值；逐类定位等metrics.csv补齐。本轮只保存结果与更新说明，不实现新训练策略，不新增配置或测试文件。
+
+
+## 2026-12-03：实现双向早期污染与FRM旁路诊断（预先固定口径）
+
+用户指定MFNet val、固定现有权重不重训。新增独立diagnose_early_contamination.py，复用现有模型/归一化/退化/指标，不改vendor、训练入口或原鲁棒性协议。默认保留1/2/3全部等级。T受损9条件：rgb_only、thermal_noise三级、patch_drop三级、thermal_raw_black、thermal_shift_4px；RGB受损10条件：thermal_only、low_light/glare/motion_blur各三级。附加两项仅作用T，依用户列举执行。raw-black是原像素0再归一化，区别于整路归一化输入0；4px固定向右平移、左侧复制边缘，不循环拼接、不额外注入黑边。GT不改动。
+
+5种干预：native；双向旁路FRM1；双向旁路FRM1/2；只切坏→好FRM1；只切坏→好FRM1/2。单向切断保留反方向原输出与全部FFM，不是完整隔离坏模态。使用临时forward hook替换FRM返回值，不改参数、不替换原模块；退出移除hook。每种旁路都有配套Clean对照，单向分别以RGB/T为健康流做Clean。全程eval/inference_mode、FP32、原分辨率、单尺度不翻转；状态SHA和BN计数前后核验。
+
+3个特征指标固定为每张图整幅健康流特征展平的余弦距离、相对Frobenius L2、Frobenius范数比；Stage1-4的FRM输入前/有效输出后均测。余弦0范数时记未定义，不产生NaN；Clean范数为0时两项比值也记未定义，并报告有效计数。所有帧等权平均，不依据GT选特征位置。不保存大特征张量。两种参照均报告：原模型同图native Clean（主锚点）、同一干预的同图Clean（分离旁路本身的表征变化）；三指标不能只挑漂移下降项。
+
+分割汇报同条件相对native的mIoU变化、对应Clean代价，以及[受损旁路增益−Clean旁路增益]的差分，仅作机制辅助，不将其等同识别真实世界因果。若使用既有val source_report，先整套native Clean复现其混淆矩阵逐项一致；最后核对已有各退化native混淆矩阵，防止输入与hook改变原考卷。参数/BN更新均0，禁止读取test像素。
+
+运行数据按用户原分工由服务器执行；本机无训练best.pth且server无可用SSH连接。先完成本机合成反例与真实CMX小尺寸只读前向验证，再交付服务器命令；本记录此时不是诊断结果。只新增1个运行脚本，更新本说明与README；不新增配置、依赖、测试文件或压缩包。
+
+
+### 诊断脚本实现与本机验收完成
+
+已新增diagnose_early_contamination.py，原训练/评测/vendor/协议均未修改。正式CLI要求--baseline-report传入既有val18的完整source_report.json，校验checkpoint/manifest/protocol摘要与单尺度FP32口径；先复现native Clean全混淆矩阵，再运行诊断，最后复核各既有受损native混淆矩阵。默认每图102次前向，另有开始的原模型Clean复现。所有图像、条件与干预配对，不保存大特征数组；逐图JSONL带内容摘要，可在同身份下恢复，最后不完整写入只丢弃末行，不跳过损坏完整记录。
+
+本机CPU已通过：19条件的健康输入不变；原始黑图与归一化置0可区分；4px复制边界正确；特征倍幅时余弦0/相对L2=1/范数比2，反号余弦2；零范数合法记null；合成可解析双向污染反例验证健康流输入前漂移0、注入后漂移增加、单向切断能恢复对应分割；异常时hook清理，状态SHA不变。
+
+真实CMX-B2结构64×96随机输入检查：直接前向与native hook逐元素一致，六个双向/附加输入案例×五干预及七组Clean全完成；Stage1健康流pre严格不变，单向切断保护阶段相对其matched Clean漂移严格0，全部参数/buffer SHA前后一致。此检查未使用正式best.pth，不作为val结果。
+
+完整CLI临时合成夹具通过：严格checkpoint读取、18个native矩阵核对、102个统计单元、三种报告、模型审计、同身份恢复、变更身份拒绝、Clean不匹配先停止干预。夹具临时目录自动清理，未在项目内新增测试脚本、假结果或缓存。本轮更新README和本记录，不新增环境依赖/配置，不打包。正式val392结果仍待服务器，服务器只需上传新增脚本。
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG
+conda activate rgbt-cmx
+
+CUDA_VISIBLE_DEVICES=0 python -u diagnose_early_contamination.py \
+  --data datasets/MFNet \
+  --split val \
+  --checkpoint outputs/mfnet_b2_2gpu_bs8_fast_seed42_v1/best.pth \
+  --baseline-report outputs/eval_mfnet_cmx_clean_seed42_val18_ss_20261203/source_report.json \
+  --output outputs/diagnose_mfnet_cmx_clean_seed42_val_v1 \
+  --verify-data
+```
+
+
+## 2026-12-03：服务器数据与预训练权重也已移到RG上层
+
+用户确认服务器同样移动：数据/home/data/disk3/lhy/RGBT/datasets/MFNet，预训练权重/home/data/disk3/lhy/RGBT/weights，代码仍在/home/data/disk3/lhy/RGBT/RG。诊断此前在读取datasets/MFNet/manifest.json时失败，尚未创建诊断输出或开始前向，不是数据清单需重建。改用新数据绝对路径即可，或从RG传--data ../datasets/MFNet。
+
+README已同步修正当前服务器数据/预训练参数及整理输出位置。诊断仍读取RG/outputs中已训练best.pth；不将ImageNet mit_b2.pth当分割检查点，不修改Python、配置、数据或权重。本轮无需重新上传代码、整理数据或训练。前文旧服务器路径保留为历史。实际val污染诊断依然待服务器运行，本地只修正说明，没有宣称远程启动。
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG
+
+CUDA_VISIBLE_DEVICES=0 python -u diagnose_early_contamination.py \
+  --data /home/data/disk3/lhy/RGBT/datasets/MFNet \
+  --split val \
+  --checkpoint outputs/mfnet_b2_2gpu_bs8_fast_seed42_v1/best.pth \
+  --baseline-report outputs/eval_mfnet_cmx_clean_seed42_val18_ss_20261203/source_report.json \
+  --output outputs/diagnose_mfnet_cmx_clean_seed42_val_v1 \
+  --verify-data
+```
+
+
+## 2026-12-03：FMB训练集按保护组划分开发集，已完成
+
+用户确认建立FMB独立开发划分。本地直接在F:\RGBT\RGBT_CMX新增tools/make_fmb_development_split.py及protocols/fmb_train_val_grouped_v1.json/.sha256；更新本记录与README。没有修改模型、训练/评测入口、配置、原始manifest或划分，没有新增测试文件/依赖/压缩包。
+
+输入限定官方train1220，读取RGB/Thermal/Label共3660个训练文件并逐个匹配manifest SHA256；官方test只使用manifest中的ID作交集断言，图像/标签读取0，test类别统计不参与选取。原manifest payload SHA为258cd51aeb0fb56c8f4f17cc1eb4409ac355528c42a17f9be67330cda7ea732b，运行前后文件SHA一致。
+
+训练编号有20个连续段，但人工预览确认连续段不等同真实场景，跨段也有相近画面。严格pHash/NCC/局部SSIM联合阈值自动命中0对，因此没有把“0命中”解释为无泄漏；进一步复核候选近邻，并保守合并6组图片所连接的编号段：00630/00701、01188/01275、00163/00172、00703/00722、00709/01004、01297/01384，最后形成14个保护组。保持原编号段完整，整组合并后穷举可行组合，目标约20%且两侧至少3组、所有前景类均有覆盖；优化训练类图像比例、像素比例与亮度四分位代理分布。划分选择过程中不加载模型或检查点，不以任何val/test模型分数挑划分。
+
+最终 **train_sub=975，val_sub=245（20.08%），两侧各7组**。val范围：00001–00042、00052–00084、00091–00120、00361–00362、00519–00586、01325–01364、01444–01473。两侧14个前景类别都有；自行车图像数为8/4、像素数8012/1103。val交通标志68张、86086像素，占原训练交通标志像素约5.89%；分布不能称完全均衡，保护关联组优先于精确比例。完整逐类统计保存在JSON。
+
+校验通过：两侧ID无重叠、并集严格等于原train1220、与test ID无交集、原连续段与已合并关联不跨侧、类别图像/像素统计守恒、原manifest未变、JSON内部payload SHA与文件SHA均一致。合成检查覆盖连续段构造、相似度恒等输入、传递合并、穷举选取确定性和禁止覆盖不同冻结文件；未在项目内增加测试脚本。对候选跨侧相似图进行了图像复核。由于没有官方路段/序列映射，不能保证真实物理场景完全独立，本清单明确physical_scene_independence_verified=false。
+
+冻结JSON文件SHA256：e8c25e4994fad670e957734be473d0198668ea8fb6b155223e3e8affe6d02643。只读本次split开发不改变已有MFNet诊断运行代码身份；train_baseline.py、rgbt/data.py、rgbt/launch.py与此前记录SHA一致。**当前训练入口尚未读取这份独立JSON，FMB原命令仍训练全部1220张；本次不声称启动或完成FMB子集训练。** 后续显式接入train_sub/val_sub开发，定型后所有对比均用全1220重训，再打开官方test280。
+
+
+## 2026-12-03：分开开发压力与封存未见协议，已实现、未跑正式封存数据
+
+用户要求开发18项与W7冻结后未见退化分离。本次直接在F:\RGBT\RGBT_CMX新增4个有用文件：protocols/dev_stress_v1.json、protocols/sealed_unseen_v1.json、protocols/stress_protocols_v1.sha256、tools/eval_stress_protocol.py；更新本记录和README。原模型、训练、数据、robust_v1、eval_robust和FRM诊断代码均不修改；无新依赖、配置、永久测试文件或压缩包。
+
+开发协议延续Clean/RGB-only/T-only与5种退化各3级，18项。发现旧sample_seed包含整份协议digest，因此仅复制后改名也会改变退化实例；独立入口校验旧协议/旧实现SHA，明确使用原robust_v1 payload生成旧随机数。合成输入18项与旧实现逐元素一致，不因拆分考卷改变已得到的val18。glare(alpha>=0.25)与patch_drop(实际矩形)预注册局部切片，区域/区域外/overall分开；高斯眩光区域外仍可能有弱影响。局部掩膜不依赖GT/预测。新协议采用condition_specs字段，旧评测入口明确无法直接运行，防止其旧分支忽略新退化或按新payload重采样。新报告摘要与旧报告不同，另开输出目录，不冒充旧身份恢复。
+
+封存主种子20261217，24项：Clean参考1项；5个保留合成家族各3级共15项（RGB雨纹/JPEG、T对比度衰减/局部极性反相/固定列FPN）；已知家族迁移6项（RGB大遮挡3级、T位移4/6/8px随机四方向）；raw-black缺失编码2项。raw-black和4px已经实现于开发诊断，即使完整服务器结果尚未返回也保守记已曝光；RGB遮挡与已有T patch_drop同族，因此不把这8个对照混进未见家族均值。新种子并不使已知家族变未见。FPN固定于同数据集/宽度/等级的列偏置，跨帧/行/复制通道共享；错位仅作用T、边界复制，RGB和GT固定。
+
+“未见”限定本项目下游增强及开发评测/诊断未使用的注册合成家族，不声称基础模型预训练和原始相机编码从未接触JPEG、雨天等。是否真保持保留需要最终训练/开发曝光核查；若提前使用就不能继续作未见宣称。所有退化是研究自定义合成，不能当实采故障真值。v1是首次登记、尚未跑正式数据的版本；后续禁止看分后原位改考卷。
+
+封存入口必须给冻结记录与预登记run ID；同一文件登记全部方法/种子权重SHA、最终方案SHA、协议、manifest、生成器与旧代码SHA及同一活动目录。freeze子命令仅做哈希登记，不打开评测图像；run时逐项核验。W7是里程碑，不按墙钟日期自动开封。一次活动可覆盖多个已冻结模型；同身份中断可恢复，不能按封存成绩选择超参/epoch。开发入口只允许val/val_sub，禁止test；支持读取此前冻结FMB245张val_sub，但没有自动改动旧FMB训练入口。先同步新增4文件；需要FMB时另保证固定划分JSON已经同步。
+
+本机验证：合成输入18项位级兼容旧版；24项生成确定、有限、正确保留健康模态、不修改输入；raw-black与归一化张量0区分；固定列FPN跨样本与行/复制通道一致；局部区域矩阵+区域外矩阵=overall；临时合成数据/轻量toy网络完整跑通开发18和封存24，检查分组均值只包含相应家族、state SHA前后一致、同活动恢复不额外前向、未登记权重/无冻结记录/开发test均被拒绝。最后协议字段调整后重验相同流程。临时夹具自动清理，所有结果仅用于实现正确性，不是实际模型实验结果。真实FMB只读取manifest和固定划分元数据确认245 IDs绑定，未打开其图像/标签；真实封存图像/标签读取0。
+
+正式数据的开发局部切片与封存评测均未运行，无baseline/新方法sealed得分。本次无需重训、无需重跑既有val18整体结果。后续仅在需要局部区域分析时运行开发新入口；冻结登记与sealed命令在README独立标为未来步骤。

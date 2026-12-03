@@ -18,7 +18,7 @@ python verify_data.py --data ../datasets/MFNet
 python preflight.py --pretrained ../weights/mit_b2.pth
 ```
 
-这是本机路径移动；服务器仍使用 `/home/data/disk3/lhy/RGBT/RG` 下既有 `datasets`、`weights`，下文标注为服务器的命令保持原样。数据与权重都由命令行传入，无需改模型或配置。原始下载数据不在此次移动说明范围内。
+服务器也已采用同级布局：代码 `/home/data/disk3/lhy/RGBT/RG`，数据 `/home/data/disk3/lhy/RGBT/datasets`，预训练权重 `/home/data/disk3/lhy/RGBT/weights`。从RG运行时使用 `--data ../datasets/MFNet`、`--pretrained ../weights/mit_b2.pth`。训练输出仍在RG/outputs；诊断的 `--checkpoint` 继续指向该次训练的best.pth，不因预训练目录移动而改变。数据与权重由命令行传入，无需改模型或配置。
 
 本机整理数据和代码，训练由用户在 3×3090 服务器运行。当前建立可信基线与固定考卷，已完成MFNet基线训练及test/val的18项评测，尚未加入新的融合模块。不生成任何压缩包。
 
@@ -44,7 +44,7 @@ conda activate rgbt-cmx
 cd /home/data/disk3/lhy/RGBT/RG
 CUDA_VISIBLE_DEVICES=0,1 torchrun --standalone --nproc_per_node=2 train_baseline.py \
   --config configs/mfnet_b2_seed42_2gpu_bs8_fast_v1.json \
-  --data datasets/MFNet --pretrained weights/mit_b2.pth \
+  --data ../datasets/MFNet --pretrained ../weights/mit_b2.pth \
   --output outputs/mfnet_b2_2gpu_bs8_fast_seed42_v1 \
   --verify-data
 ```
@@ -77,7 +77,7 @@ PY
 
 CUDA_VISIBLE_DEVICES=0 python -u train_baseline.py \
   --config configs/mfnet_b2_seed42_bs8_baseline_v1.json \
-  --data datasets/MFNet --pretrained weights/mit_b2.pth \
+  --data ../datasets/MFNet --pretrained ../weights/mit_b2.pth \
   --output outputs/mfnet_b2_bs8_seed42_baseline_v1 \
   --verify-data
 ```
@@ -106,7 +106,7 @@ PY
 
 CUDA_VISIBLE_DEVICES=0 python -u train_baseline.py \
   --config configs/mfnet_b2_seed42_single_gpu_bs8_smoke.json \
-  --data datasets/MFNet --pretrained weights/mit_b2.pth \
+  --data ../datasets/MFNet --pretrained ../weights/mit_b2.pth \
   --output outputs/mfnet_single_gpu_bs8_smoke_seed42 \
   --benchmark-epochs 3 --verify-data
 ```
@@ -127,15 +127,15 @@ cd /home/data/disk3/lhy/RGBT/RG
 
 python prepare_data.py mfnet \
   --source /home/data/disk3/lhy/RGBT/ir_seg_dataset \
-  --output /home/data/disk3/lhy/RGBT/RG/datasets/MFNet
+  --output /home/data/disk3/lhy/RGBT/datasets/MFNet
 
-python verify_data.py --data /home/data/disk3/lhy/RGBT/RG/datasets/MFNet
-python preflight.py --pretrained weights/mit_b2.pth
+python verify_data.py --data /home/data/disk3/lhy/RGBT/datasets/MFNet
+python preflight.py --pretrained ../weights/mit_b2.pth
 
 CUDA_VISIBLE_DEVICES=0 python -u train_baseline.py \
   --config configs/mfnet_b2_seed42_single_gpu_smoke.json \
-  --data /home/data/disk3/lhy/RGBT/RG/datasets/MFNet \
-  --pretrained weights/mit_b2.pth \
+  --data /home/data/disk3/lhy/RGBT/datasets/MFNet \
+  --pretrained ../weights/mit_b2.pth \
   --output outputs/mfnet_single_gpu_smoke_seed42 \
   --benchmark-epochs 3 --verify-data
 ```
@@ -202,7 +202,7 @@ FMB 两个划分标签均没有255；训练出现0–14，test没有类别13（b
 
 ## 服务器准备
 
-代码目录 `RGBT_CMX` 与上层 `datasets`、`weights` 已分开。首次部署时分别提供代码、数据、权重，或由服务器整理原始数据；下面服务器示例使用RG/datasets和RG/weights。服务器已有文件不必因本机移动而重复上传，不要复制本机 `.venv-rgbt`。2026-12-01已补齐本机CPU依赖并通过真实权重与模型前向检查；这不代替服务器CUDA验收。下面是服务器独立环境的创建方式，已创建的rgbt-cmx环境直接激活并检查即可。配置固定PyTorch2.5.1、torchvision0.20.1和CUDA12.1轮子；是否能正常运行，由驱动与后续CUDA检查决定。
+代码目录 `RGBT_CMX` 与上层 `datasets`、`weights` 已分开。首次部署时分别提供代码、数据、权重，或由服务器整理原始数据；下面服务器示例从RG运行并使用../datasets和../weights。服务器已有文件不必因本机移动而重复上传，不要复制本机 `.venv-rgbt`。2026-12-01已补齐本机CPU依赖并通过真实权重与模型前向检查；这不代替服务器CUDA验收。下面是服务器独立环境的创建方式，已创建的rgbt-cmx环境直接激活并检查即可。配置固定PyTorch2.5.1、torchvision0.20.1和CUDA12.1轮子；是否能正常运行，由驱动与后续CUDA检查决定。
 
 ```bash
 conda env create -f environment-server.yml
@@ -226,9 +226,9 @@ python -m pip install -r requirements-server.txt
 
 ```bash
 python -m unittest discover -s tests -v
-python preflight.py --pretrained weights/mit_b2.pth
-python verify_data.py --data datasets/MFNet
-python verify_data.py --data datasets/FMB
+python preflight.py --pretrained ../weights/mit_b2.pth
+python verify_data.py --data ../datasets/MFNet
+python verify_data.py --data ../datasets/FMB
 ```
 
 `preflight.py`只用CPU验证双路编码器加载覆盖率、模型输出形状和只读状态，不训练。它同时校验vendor文件没有改变。可选再传 `--reference-checkpoint /你的路径/MFNet_CMX+Segformer-B2_59.0.pth` 检查已下载官方9类分割权重是否严格兼容，但不据此验证其mIoU。
@@ -237,8 +237,8 @@ python verify_data.py --data datasets/FMB
 
 ```bash
 CUDA_VISIBLE_DEVICES=0,1,2 torchrun --standalone --nproc_per_node=3 train_baseline.py \
-  --config configs/mfnet_b2_seed42.json --data datasets/MFNet \
-  --pretrained weights/mit_b2.pth --output outputs/mfnet_speed_seed42 \
+  --config configs/mfnet_b2_seed42.json --data ../datasets/MFNet \
+  --pretrained ../weights/mit_b2.pth --output outputs/mfnet_speed_seed42 \
   --benchmark-epochs 3 --verify-data
 ```
 
@@ -248,12 +248,12 @@ CUDA_VISIBLE_DEVICES=0,1,2 torchrun --standalone --nproc_per_node=3 train_baseli
 
 ```bash
 CUDA_VISIBLE_DEVICES=0,1,2 torchrun --standalone --nproc_per_node=3 train_baseline.py \
-  --config configs/mfnet_b2_seed42.json --data datasets/MFNet \
-  --pretrained weights/mit_b2.pth --output outputs/mfnet_b0_seed42 --verify-data
+  --config configs/mfnet_b2_seed42.json --data ../datasets/MFNet \
+  --pretrained ../weights/mit_b2.pth --output outputs/mfnet_b0_seed42 --verify-data
 
 CUDA_VISIBLE_DEVICES=0,1,2 torchrun --standalone --nproc_per_node=3 train_baseline.py \
-  --config configs/fmb_b2_seed42.json --data datasets/FMB \
-  --pretrained weights/mit_b2.pth --output outputs/fmb_b0_seed42 --verify-data
+  --config configs/fmb_b2_seed42.json --data ../datasets/FMB \
+  --pretrained ../weights/mit_b2.pth --output outputs/fmb_b0_seed42 --verify-data
 ```
 
 两条命令顺序运行，不能同时占同三张卡。正式训练保留 `run.json`、`epochs.jsonl`、`last.pth`，MFNet另有按val选出的 `best.pth`。恢复时在相同命令后加 `--resume outputs/对应目录/last.pth`，必须保持配置、世界大小、数据、协议与代码一致；只恢复已完整保存的epoch。
@@ -262,11 +262,11 @@ CUDA_VISIBLE_DEVICES=0,1,2 torchrun --standalone --nproc_per_node=3 train_baseli
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 python eval_robust.py \
-  --data datasets/MFNet --split test --checkpoint outputs/mfnet_b0_seed42/best.pth \
+  --data ../datasets/MFNet --split test --checkpoint outputs/mfnet_b0_seed42/best.pth \
   --output outputs/eval_mfnet_b0_seed42 --verify-data
 
 CUDA_VISIBLE_DEVICES=0 python eval_robust.py \
-  --data datasets/FMB --split test --checkpoint outputs/fmb_b0_seed42/last.pth \
+  --data ../datasets/FMB --split test --checkpoint outputs/fmb_b0_seed42/last.pth \
   --output outputs/eval_fmb_b0_seed42 --verify-data
 ```
 
@@ -286,7 +286,7 @@ CUDA_VISIBLE_DEVICES=0 python eval_robust.py \
 
 `CUDA_VISIBLE_DEVICES=0`只开放1张卡，必须配合`--nproc_per_node=1`；3卡训练应使用`CUDA_VISIBLE_DEVICES=0,1,2`配合`--nproc_per_node=3`。不要只改进程数或只改可见卡列表。单卡运行本配置时全局BS仍为6，显存需求与三卡每卡2不同；正式对照保持既定卡数和配置。
 
-`datasets/MFNet/manifest.json`缺失表示当前终端相对路径下没有准备数据清单。本地完整目录为`F:\RGBT\datasets\MFNet`，上传时要包含manifest.json、RGB、Thermal、Label和splits。服务器若存放在别处，用`--data`传实际绝对路径；不要仅复制manifest，也不要将原始images/labels直接传入。
+从RG运行时应查找`../datasets/MFNet/manifest.json`；旧参数`datasets/MFNet`会指向代码目录内部，现已不适用。本地完整目录为`F:\RGBT\datasets\MFNet`，上传时要包含manifest.json、RGB、Thermal、Label和splits。服务器若存放在别处，用`--data`传实际绝对路径；不要仅复制manifest，也不要将原始images/labels直接传入。
 
 2026-12-01起训练入口新增`rgbt/launch.py`依赖。同步更新train_baseline.py时必须同时同步该文件。新版会在选择CUDA设备及初始化NCCL前报告卡数、进程数、路径、清单与批量配置问题。
 
@@ -305,7 +305,7 @@ CUDA_VISIBLE_DEVICES=0 python eval_robust.py \
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 python -u eval_robust.py \
-  --data datasets/MFNet --split test \
+  --data ../datasets/MFNet --split test \
   --checkpoint outputs/mfnet_b2_2gpu_bs8_fast_seed42_v1/best.pth \
   --output outputs/eval_mfnet_b2_2gpu_bs8_fast_seed42_v1_test_msflip \
   --conditions clean --scales 0.75 1.0 1.25 --flip --verify-data
@@ -353,7 +353,7 @@ cd /home/data/disk3/lhy/RGBT/RG
 conda activate rgbt-cmx
 
 CUDA_VISIBLE_DEVICES=0 python -u eval_robust.py \
-  --data datasets/MFNet \
+  --data ../datasets/MFNet \
   --split val \
   --checkpoint outputs/mfnet_b2_2gpu_bs8_fast_seed42_v1/best.pth \
   --output outputs/eval_mfnet_cmx_clean_seed42_val18_ss_20261203 \
@@ -365,3 +365,166 @@ CUDA_VISIBLE_DEVICES=0 python -u eval_robust.py \
 完成末尾打印COMPLETE。查看新输出目录的source_summary.txt、metrics.csv及source_report.json；state_audit.json应记录参数更新0、BN更新0且before=after。中断后保持同一命令/代码/权重/协议，在命令末尾追加--resume；旧test、MS+Flip和新val结果目录分开。val按现有定义输出overall及逐类指标；该脚本不生成val的day/night分组。
 
 此处是准备好的服务器运行命令，不是已完成结果。本机会话无训练best.pth，且SSH主机名server无法解析，未远程启动。用户按既定分工在服务器执行后回传结果，之后开发/消融依据val。耗时以实际运行日志为准。
+
+
+## 双向特征漂移与早期FRM旁路诊断（2026-12-03）
+
+服务器只需新增同步根目录diagnose_early_contamination.py，不更新旧训练代码、vendor、配置或环境。复用刚完成val18的同一best.pth和完整source_report.json；不能将只有汇总的source_summary.txt或本机归档摘要JSON传给--baseline-report。
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG
+conda activate rgbt-cmx
+
+CUDA_VISIBLE_DEVICES=0 python -u diagnose_early_contamination.py \
+  --data ../datasets/MFNet \
+  --split val \
+  --checkpoint outputs/mfnet_b2_2gpu_bs8_fast_seed42_v1/best.pth \
+  --baseline-report outputs/eval_mfnet_cmx_clean_seed42_val18_ss_20261203/source_report.json \
+  --output outputs/diagnose_mfnet_cmx_clean_seed42_val_v1 \
+  --verify-data
+```
+
+默认MFNet val392、FP32、原分辨率、单尺度不翻转。输入19种：T受损9种（归一化置0、噪声三级、坏块三级、原始黑图、向右4px且复制边缘）；RGB受损10种（归一化置0、低光/眩光/模糊各三级）。每项对比native、双向旁路S1、双向旁路S1/2、单向切断坏→好S1、单向切断坏→好S1/2，FFM保持。
+
+每张图102次诊断前向（含7组Clean对照），此外先做一遍原模型Clean复现，不是普通18项评测的计算量。不预设耗时。可用--limit 2做可选预览并换独立输出目录；正式命令不带limit。仅选3级时可加--severity-levels 3，报告会记录选定条件，不冒充完整三级诊断。中断后同命令、同文件、同身份追加--resume，从逐图证据恢复，不读test像素。
+
+Stage1-4的FRM输入前/有效输出后都测健康流；3个指标为整幅特征展平的余弦距离、相对L2、范数比，逐图计算后等权平均。分别参照原模型同图Clean和同干预同图Clean。两套参照均保留，避免将旁路自己的表征改变混成输入污染减少。零范数项记未定义并统计有效图数，GT不用于选特征位置。
+
+输出：source_summary.txt（中文对照）、segmentation.csv（含逐类IoU、受损增益、Clean变化、扣除Clean变化后的增益及修对/损害像素）、feature_drift.csv（三指标、四阶段前后、两套参照）、source_report.json（完整汇总）、per_image.jsonl（逐图证据与恢复）、identity.json与state_audit.json。不保存大特征数组。
+
+开始先逐项复现既有val Clean混淆矩阵；结束再逐项核对被选定的原18条件中的native混淆矩阵。全部通过且模型状态SHA未变、hook已移除、所有模块仍eval才打印COMPLETE。漂移下降不等于分割受益，旁路的mIoU变化必须同时看其Clean代价；不把这种只读干预当作训练后新方法成绩。
+
+本机验证已完成合成双向污染反例、范数缩放/符号翻转/零范数、两种黑图口径与边缘复制位移、真实CMX-B2小尺寸前向、完整CLI与中断恢复。真实结构验证使用随机初始化，完整CLI用临时合成夹具；均不是best.pth上的val诊断结果。本机无该best.pth，正式392张由用户服务器执行。
+
+
+## FMB训练侧固定开发划分（2026-12-03）
+
+已生成 `protocols/fmb_train_val_grouped_v1.json` 和同名 `.sha256`：仅使用官方train1220，划分为 **975 train_sub / 245 val_sub**；官方test280未打开图像或标签，也未参与类别统计或选取。原数据目录的manifest与splits文件不修改。
+
+先将训练编号划为20个连续段，整段不拆；再复核跨段相似图片，把已发现的相近画面/关联路段合并，最终14个保护组，两侧各7组。例如00630/00701、01188/01275跨编号段却画面高度相似，不能只按断号切开。JSON记录6组人工复核图片对、分组成员、相似度阈值、选择目标、逐类图像/像素数与SHA256。选择只依据训练标签覆盖、原训练类别比例和RGB亮度四分位代理分布，不使用模型分数。
+
+val_sub编号范围（均只含原train成员）：
+
+| 范围 | 数量 |
+|---|---:|
+| 00001–00042 | 42 |
+| 00052–00084 | 33 |
+| 00091–00120 | 30 |
+| 00361–00362 | 2 |
+| 00519–00586 | 68 |
+| 01325–01364 | 40 |
+| 01444–01473 | 30 |
+| 合计 | 245 |
+
+14个前景类别在两侧都有覆盖；自行车为train_sub 8张、val_sub 4张（val仅1103个像素），仍属稀有类。保持整组优先，因此类别比例并不完全相同。未找到可用于本次划分的官方路段/序列映射，故这是**自建分组开发集，不能证明物理场景完全独立**；相似度未命中也不代表不存在未发现的同地点画面。亮度分位不等同昼夜/天气标签。
+
+**本步只冻结清单，尚未接入训练/评测入口。** 现有 `train_baseline.py` 的FMB模式仍读取全部1220张，并采用固定final；复制JSON不会自动切换成train_sub或启用val_sub选模。后续FMB开发应显式接入这份清单；方法和预算固定后，baseline与方法均重新使用全部1220张训练，再统一评测官方test280，避免将975张训练结果直接与公开1220张训练结果比较。
+
+新增文件只有：
+
+- `tools/make_fmb_development_split.py`：仅NumPy/Pillow，无新增依赖，验证train3660个文件SHA，禁止输出写入原数据目录，拒绝覆盖不同的固定划分。
+- `protocols/fmb_train_val_grouped_v1.json`：固定划分与完整统计。
+- `protocols/fmb_train_val_grouped_v1.sha256`：上述JSON文件本身的SHA256。
+
+需要同步服务器时，以上3个文件按原相对路径复制到 `/home/data/disk3/lhy/RGBT/RG`；无需重新整理/复制FMB图片。校验冻结清单：
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG/protocols
+sha256sum -c fmb_train_val_grouped_v1.sha256
+```
+
+本次JSON SHA256：`e8c25e4994fad670e957734be473d0198668ea8fb6b155223e3e8affe6d02643`。
+
+需要重建同一划分时，从代码根目录运行（不是训练命令；开发时优先直接使用已冻结JSON）：
+
+```bash
+python tools/make_fmb_development_split.py \
+  --data ../datasets/FMB \
+  --output protocols/fmb_train_val_grouped_v1.json \
+  --merge-related 00630:00701 01188:01275 00163:00172 00703:00722 00709:01004 01297:01384
+```
+
+
+## 开发与封存压力协议分离（2026-12-03）
+
+新增 `protocols/dev_stress_v1.json`、`protocols/sealed_unseen_v1.json`、二者的 `protocols/stress_protocols_v1.sha256`，以及独立入口 `tools/eval_stress_protocol.py`。服务器按原相对路径同步这4个新增文件；模型、训练入口、旧 `eval_robust.py`、FRM诊断及 `robust_v1.json` 均不修改，无新增依赖。旧诊断可继续使用原协议及身份恢复。
+
+**新协议必须用 `tools/eval_stress_protocol.py`。** 它们使用新的 `condition_specs` 字段，故旧 `eval_robust.py --protocol 新文件` 会在模型前向前失败，避免悄悄忽略新退化或换随机考卷。
+
+| 协议 | 用途 | 条件数 | 使用数据 |
+|---|---|---:|---|
+| dev_stress_v1 | 开发、选模、消融；不声称未见 | 18 | MFNet val392 / FMB固定val_sub245 |
+| sealed_unseen_v1 | 方法/权重及对比列表冻结后的单次评测活动 | 24 | 官方test；本次未运行 |
+
+开发18项继续使用旧robust_v1的参数和**原随机身份**：原实现把整份协议摘要放入随机种子，仅重命名或加说明也会换图，所以新入口显式验证并复用旧payload及旧实现。已用合成输入逐元素验证18项与旧版完全相同；已有val18结果仍可沿用，不需要重跑。旧报告协议摘要与新报告摘要不同，属于新报告身份，不能拿旧输出目录直接resume。
+
+`glare`、`patch_drop`固定为局部空间故障切片：同时报告overall、fault_region、outside_fault_region。眩光区域为合成Gaussian alpha>=0.25；区域外仍可能有较弱高斯尾部，不宣称完全未受影响。坏块区域为实际采样矩形。两类掩膜只依赖输入尺寸/固定随机数，完全不用GT或模型预测；局部与区域外混淆矩阵相加等于overall，局部mIoU不混入overall均值。
+
+封存24项的组成及汇总严格分开：
+
+| 组别 | 条件 | 数量 | 是否进入未见家族均值 |
+|---|---|---:|---|
+| 参考 | Clean | 1 | 否 |
+| 候选未见家族 | RGB雨纹、JPEG；Thermal对比度衰减、局部极性反相、固定列条纹噪声；每种3级 | 15 | 曝光审计通过后可以 |
+| 已知家族迁移对照 | RGB遮挡25%/32.5%/40%；Thermal位移4/6/8px、随机四方向 | 6 | 否 |
+| 缺失编码对照 | Thermal raw-black、RGB raw-black | 2 | 否 |
+
+raw-black与右移4px已经写入开发FRM诊断，即使服务器完整结果尚未返回，也保守视为已曝光；新方向/6或8px不是新家族。RGB大遮挡与已有Thermal patch_drop属于区域遮挡家族，不能因换模态和面积就称未见。
+
+封存主种子20261217，区别于开发42；按样本ID固定随机数，所有模型面对同一输入。FPN按数据集/宽度/等级固定列偏置，在各帧、行和复制通道间共享，避免做成每帧重新采样的普通白噪声。错位只平移Thermal，边界复制，RGB与GT不动。raw-black先在原像素置0再归一化，区别于开发整路归一化张量置0。上述均是自定义合成压力测试，不是实采故障真值或官方corruption基准。
+
+这里“未见”仅指**本项目下游训练增强及开发评测/诊断未使用这些合成家族**，不声称ImageNet预训练从未见过雨天、JPEG或低对比度图片。后续训练若使用任何保留家族，不能再宣称它未见，也不能看分后悄悄换一个家族。先更新曝光记录和明确版本的研究协议。
+
+### 开发期运行（可用，但已有18项整体结果无需补跑）
+
+需要局部切片数据时，在服务器从新输出目录运行：
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG
+CUDA_VISIBLE_DEVICES=0 python -u tools/eval_stress_protocol.py run \
+  --protocol protocols/dev_stress_v1.json \
+  --data ../datasets/MFNet --split val \
+  --checkpoint outputs/mfnet_b2_2gpu_bs8_fast_seed42_v1/best.pth \
+  --output outputs/dev_mfnet_b0_val18_local_v1 --verify-data
+```
+
+FMB将来训练出相应模型后，开发评测传：
+
+```text
+--data ../datasets/FMB --split val_sub
+--split-file protocols/fmb_train_val_grouped_v1.json
+```
+
+这仅支持评测器读取固定val_sub，不会自动将旧训练入口改为train_sub。需确保FMB模型只在对应train_sub开发训练后选模。开发入口拒绝 `--split test`；两份协议均固定FP32、原分辨率、单尺度、不翻转，无参数/BN更新。
+
+### 冻结后再执行：登记整次封存活动
+
+W7表示方法定型里程碑，不是到某天自动解锁。先完成最终方法/训练/选模方案文件，列齐所有baseline、方法及种子对应权重，再登记；以下路径为未来示例，当前不执行，也没有生成空冻结记录：
+
+```bash
+python tools/eval_stress_protocol.py freeze \
+  --protocol protocols/sealed_unseen_v1.json \
+  --data ../datasets/MFNet \
+  --method-spec reports/final_method_spec.md \
+  --checkpoints cmx_seed42=outputs/mfnet_b2_2gpu_bs8_fast_seed42_v1/best.pth method_seed42=outputs/your_method_seed42/best.pth \
+  --campaign-output outputs/sealed_mfnet_campaign_v1 \
+  --output reports/sealed_mfnet_freeze_v1.json \
+  --confirm-no-heldout-exposure
+```
+
+`--confirm-no-heldout-exposure`是对下游训练/开发记录核查后的声明，不是自动证明。登记只读取manifest、方案和权重文件计算SHA，不读评测图像、不运行模型。FMB另行登记自己的全1220训练后最终权重和manifest；不要拿MFNet登记跨数据集使用。
+
+随后对每个已登记run执行（示例为baseline）：
+
+```bash
+CUDA_VISIBLE_DEVICES=0 python -u tools/eval_stress_protocol.py run \
+  --protocol protocols/sealed_unseen_v1.json \
+  --data ../datasets/MFNet --split test \
+  --checkpoint outputs/mfnet_b2_2gpu_bs8_fast_seed42_v1/best.pth \
+  --freeze-record reports/sealed_mfnet_freeze_v1.json --run-id cmx_seed42 \
+  --output outputs/sealed_mfnet_campaign_v1 --verify-data
+```
+
+一次是指整次冻结评测活动覆盖预登记的全部方法/种子，并非只测一个模型。run ID、权重、协议、代码、数据manifest和活动目录都要匹配；没有冻结记录则不运行封存。中断只允许同身份追加 `--resume`；已完整的条件校验后复用，不再前向，不可借结果换权重/改参再来。JSON封存是预注册与反馈隔离，不是加密保密或不可绕过的安全系统。
+
+输出沿用中文 `source_summary.txt`、逐类 `metrics.csv`、完整 `source_report.json`、逐条件/逐图混淆矩阵及模型 `state_audit.json`；候选未见、家族迁移、缺失编码及Clean分别汇总，不能混成“未见均值”。本次只完成协议和实现，正式开发/封存数据评测均未启动。

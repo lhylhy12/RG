@@ -1,0 +1,117 @@
+{
+  "protocol": "rgbt_dev_stress_v1",
+  "seed": 42,
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "input_color_order": "RGB (explicit Pillow decoding; no implicit OpenCV channel swap)",
+  "missing": "zero normalized input tensor (not raw black pixel, not encoder feature)",
+  "severity_levels": [
+    1,
+    2,
+    3
+  ],
+  "evaluation": "single scale, no flip, native resolution; sum confusion across all images",
+  "zero_union_policy": "IoU=0 with fixed 9/15/14-class denominator; also report mean on classes present in GT",
+  "disclaimer": "Research-defined synthetic stress test; not real sensor-failure ground truth. No claim of official benchmark.",
+  "purpose": "开发用；可用于验证集选模及消融，不得称为未见退化测试",
+  "phase": "development",
+  "default_split": {
+    "mfnet": "val",
+    "fmb": "val_sub"
+  },
+  "rng_reference": {
+    "file": "robust_v1.json",
+    "file_sha256": "2acde8e7f41111042cf73a9cac9d27306f735488be925b907c7f151f280b1aed",
+    "payload_sha256": "32128cbdc05db7aaab63aaa62fd2d44ac8847e42e639edec476c210235bf494e",
+    "implementation_sha256": "9895104266bfcc3bfd24ebf3095b3826f84d2a3f6123987611f2f6f4f64cefeb",
+    "rule": "Pass the unchanged legacy payload to rgbt.robustness.corrupt, preserving every original per-image RNG seed and input bit"
+  },
+  "local_spatial_fault_slices": {
+    "glare": {
+      "damaged_modality": "RGB",
+      "region": "Gaussian alpha >= 0.25; threshold is fixed, independent of GT/prediction",
+      "alpha_threshold": 0.25,
+      "outside_region": "alpha < 0.25; weak Gaussian tail may still affect these pixels"
+    },
+    "patch_drop": {
+      "damaged_modality": "Thermal",
+      "region": "Exact sampled raw-black rectangle",
+      "outside_region": "Rectangle complement"
+    }
+  },
+  "condition_count": 18,
+  "reserved_unseen_families": [
+    "rgb_rain_streak",
+    "rgb_jpeg_compression",
+    "thermal_contrast_decay",
+    "thermal_local_polarity_inversion",
+    "thermal_column_fpn"
+  ],
+  "notes": [
+    "glare and patch_drop are preregistered local spatial fault slices.",
+    "Report overall and fault-region/complement separately; never mix region mIoU into overall means.",
+    "Selection uses MFNet val or the frozen FMB val_sub; official test is excluded from development.",
+    "robust_v1.json and historical results remain unchanged."
+  ],
+  "condition_specs": {
+    "clean": {},
+    "rgb_only": {},
+    "thermal_only": {},
+    "low_light": {
+      "gamma": [
+        1.5,
+        2.0,
+        3.0
+      ],
+      "noise_sigma": [
+        0.01,
+        0.02,
+        0.04
+      ]
+    },
+    "glare": {
+      "radius_fraction": [
+        0.12,
+        0.2,
+        0.3
+      ],
+      "strength": [
+        0.7,
+        0.85,
+        1.0
+      ]
+    },
+    "motion_blur": {
+      "kernel_size": [
+        7,
+        15,
+        23
+      ]
+    },
+    "thermal_noise": {
+      "sigma": [
+        0.03,
+        0.07,
+        0.12
+      ]
+    },
+    "patch_drop": {
+      "area_fraction": [
+        0.05,
+        0.15,
+        0.3
+      ],
+      "raw_fill": 0.0
+    }
+  },
+  "runner": "tools/eval_stress_protocol.py",
+  "schema_note": "condition_specs is intentionally not the legacy conditions key: passing this file to eval_robust.py must fail before model inference instead of silently changing RNG or ignoring new corruptions."
+}

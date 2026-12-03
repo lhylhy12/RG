@@ -1,0 +1,247 @@
+{
+  "protocol": "rgbt_sealed_unseen_v1",
+  "phase": "sealed",
+  "seed": 20261217,
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "input_color_order": "RGB (explicit Pillow decoding; no implicit OpenCV channel swap)",
+  "severity_levels": [
+    1,
+    2,
+    3
+  ],
+  "condition_count": 24,
+  "randomness": "SHA256(protocol payload, master seed, dataset, sample ID, condition, severity); FPN uses a fixed sensor-pattern ID keyed by width instead of sample ID. No GT is used.",
+  "exposure_policy": {
+    "unseen_claim": "Held out from this project downstream training augmentations and development evaluation/diagnostics, conditional on the frozen exposure audit; this is not a claim about the full pretraining history of the backbone.",
+    "new_seed_is_not_a_new_family": true,
+    "if_reserved_family_is_used_early": "Do not claim it as unseen or silently replace it after looking at scores; record protocol breach/exposure and create a clearly versioned future protocol before further development.",
+    "previously_exposed_controls": [
+      "raw_black_missing",
+      "spatial_misalignment",
+      "region_occlusion"
+    ],
+    "diagnostic_execution_status": "FRM diagnostic code already contains thermal raw-black and right-4px; full server diagnostic results have not been received. Conservatively treated as exposed.",
+    "pretraining_and_source_encoding": "ImageNet pretraining and original camera/file encoding may already include JPEG, rain or contrast variation. Unseen here refers to the registered synthetic corruption families not used for this project method development, not a semantically never-seen world event or never-seen image codec."
+  },
+  "seal_policy": {
+    "unlock": "W7 is a project milestone, not a wall-clock date. Require a freeze record containing the method-settings artifact SHA, protocol SHA, dataset manifest SHA and all checkpoint/run IDs before official evaluation.",
+    "once": "One frozen evaluation campaign covering all preregistered baselines/methods/seeds; not only one checkpoint. Exact-identity interruption recovery is allowed.",
+    "development_feedback": "No sealed preview on real val/test data, no parameter/epoch selection from sealed results.",
+    "not_encryption": "JSON parameters are public preregistration; sealed means withholding model-performance feedback, not hiding readable parameters.",
+    "implementation_checks": "Synthetic arrays/toy networks may verify implementation before freezing; no real-data sealed scores, qualitative model predictions or method selection are allowed."
+  },
+  "aggregation": {
+    "unseen_family_mean": "Only role=unseen_candidate; average levels within family, then families equally; report as unseen only if exposure audit passes.",
+    "known_family_transfer_mean": "Separate; rgb_occlusion and thermal_misalignment, never included in unseen mean.",
+    "known_missing_encoding_mean": "Separate; two raw-black cases, never included in unseen mean.",
+    "clean": "Reference only, never included in unseen mean."
+  },
+  "evaluation": "FP32, original resolution, scale1.0, no flip; same weights per run, eval+inference_mode, parameter/BN updates0; per-image matrices and class IoU retained.",
+  "metrics": {
+    "mfnet": "mIoU9, overall/day/night",
+    "fmb": [
+      "mIoU15_all_GT",
+      "mIoU14_all_GT",
+      "mIoU14_ignore_GT0"
+    ]
+  },
+  "disclaimer": "Self-defined synthetic held-out stress protocol, not an official corruption benchmark or real sensor-failure ground truth.",
+  "condition_specs": {
+    "clean": {
+      "levels": [
+        0
+      ],
+      "role": "reference",
+      "family": "clean",
+      "target": "none"
+    },
+    "rain_streak": {
+      "levels": [
+        1,
+        2,
+        3
+      ],
+      "role": "unseen_candidate",
+      "family": "rgb_rain_streak",
+      "target": "RGB",
+      "density": [
+        0.002,
+        0.004,
+        0.006
+      ],
+      "length_min_dim_fraction": [
+        0.015,
+        0.025,
+        0.04
+      ],
+      "width_px": [
+        1,
+        1,
+        2
+      ],
+      "opacity": [
+        0.25,
+        0.4,
+        0.55
+      ],
+      "angle_degrees": [
+        -15,
+        15
+      ],
+      "blur_radius_px": 0.5,
+      "description": "White line overlay; Pillow L mask, Gaussian blur, alpha blend; synthetic rain texture, not a physical rain renderer"
+    },
+    "jpeg": {
+      "levels": [
+        1,
+        2,
+        3
+      ],
+      "role": "unseen_candidate",
+      "family": "rgb_jpeg_compression",
+      "target": "RGB",
+      "quality": [
+        30,
+        15,
+        5
+      ],
+      "subsampling": 2,
+      "optimize": false,
+      "progressive": false
+    },
+    "thermal_contrast": {
+      "levels": [
+        1,
+        2,
+        3
+      ],
+      "role": "unseen_candidate",
+      "family": "thermal_contrast_decay",
+      "target": "Thermal",
+      "gain": [
+        0.7,
+        0.45,
+        0.2
+      ],
+      "center": "per-image per-channel spatial mean"
+    },
+    "thermal_local_inversion": {
+      "levels": [
+        1,
+        2,
+        3
+      ],
+      "role": "unseen_candidate",
+      "family": "thermal_local_polarity_inversion",
+      "target": "Thermal",
+      "area_fraction": [
+        0.1,
+        0.2,
+        0.3
+      ],
+      "strength": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "aspect_ratio": [
+        0.5,
+        2.0
+      ],
+      "description": "Inside rectangle: (1-strength)*T + strength*(1-T); synthetic photometric inversion, not a validated real failure"
+    },
+    "thermal_fpn": {
+      "levels": [
+        1,
+        2,
+        3
+      ],
+      "role": "unseen_candidate",
+      "family": "thermal_column_fpn",
+      "target": "Thermal",
+      "column_bias_sigma": [
+        0.03,
+        0.06,
+        0.1
+      ],
+      "orientation": "vertical",
+      "pattern_scope": "Fixed for dataset, width, severity and protocol seed; shared across frames, rows and replicated channels"
+    },
+    "rgb_occlusion": {
+      "levels": [
+        1,
+        2,
+        3
+      ],
+      "role": "known_family_transfer",
+      "family": "region_occlusion",
+      "target": "RGB",
+      "area_fraction": [
+        0.25,
+        0.325,
+        0.4
+      ],
+      "aspect_ratio": [
+        0.5,
+        2.0
+      ],
+      "raw_fill": 0.0,
+      "prior_exposure": "Thermal patch_drop is a development family; changing modality/area is not a new family"
+    },
+    "thermal_misalignment": {
+      "levels": [
+        1,
+        2,
+        3
+      ],
+      "role": "known_family_transfer",
+      "family": "spatial_misalignment",
+      "target": "Thermal",
+      "shift_px": [
+        4,
+        6,
+        8
+      ],
+      "directions": [
+        "left",
+        "right",
+        "up",
+        "down"
+      ],
+      "padding": "replicate",
+      "gt_frame": "RGB and GT stay fixed; only Thermal moves",
+      "prior_exposure": "thermal_shift_4px is already implemented in the FRM development diagnostic; future 6/8px or new directions are not unseen families"
+    },
+    "thermal_raw_black": {
+      "levels": [
+        0
+      ],
+      "role": "known_missing_encoding",
+      "family": "raw_black_missing",
+      "target": "Thermal",
+      "raw_fill": 0,
+      "prior_exposure": "Already implemented in the FRM development diagnostic; not an unseen family"
+    },
+    "rgb_raw_black": {
+      "levels": [
+        0
+      ],
+      "role": "known_missing_encoding",
+      "family": "raw_black_missing",
+      "target": "RGB",
+      "raw_fill": 0,
+      "prior_exposure": "Same missing-encoding family as thermal_raw_black; target modality changes only"
+    }
+  },
+  "runner": "tools/eval_stress_protocol.py",
+  "schema_note": "condition_specs is intentionally not the legacy conditions key: passing this file to eval_robust.py must fail before model inference instead of silently changing RNG or ignoring new corruptions."
+}
