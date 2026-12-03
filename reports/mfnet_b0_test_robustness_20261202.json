@@ -1,0 +1,146 @@
+{
+  "source": "user pasted source_summary.txt",
+  "dataset": "mfnet",
+  "split": "test",
+  "samples": 393,
+  "metric": "mIoU9_percent",
+  "condition_values_reported_decimal_places": 4,
+  "conditions": [
+    {
+      "condition": "clean",
+      "severity": 0,
+      "overall": 57.3708,
+      "day": 50.6882,
+      "night": 56.4554
+    },
+    {
+      "condition": "rgb_only",
+      "severity": 0,
+      "overall": 47.2019,
+      "day": 46.8795,
+      "night": 39.8126
+    },
+    {
+      "condition": "thermal_only",
+      "severity": 0,
+      "overall": 44.2147,
+      "day": 36.7824,
+      "night": 43.3895
+    },
+    {
+      "condition": "low_light",
+      "severity": 1,
+      "overall": 56.0778,
+      "day": 50.1124,
+      "night": 54.5837
+    },
+    {
+      "condition": "low_light",
+      "severity": 2,
+      "overall": 54.1934,
+      "day": 49.1445,
+      "night": 51.832
+    },
+    {
+      "condition": "low_light",
+      "severity": 3,
+      "overall": 50.9807,
+      "day": 45.1374,
+      "night": 48.8494
+    },
+    {
+      "condition": "glare",
+      "severity": 1,
+      "overall": 56.9019,
+      "day": 50.4716,
+      "night": 55.7191
+    },
+    {
+      "condition": "glare",
+      "severity": 2,
+      "overall": 55.8085,
+      "day": 49.4631,
+      "night": 54.7366
+    },
+    {
+      "condition": "glare",
+      "severity": 3,
+      "overall": 54.4249,
+      "day": 47.5955,
+      "night": 53.5183
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 1,
+      "overall": 55.863,
+      "day": 48.3068,
+      "night": 54.5542
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 2,
+      "overall": 53.6611,
+      "day": 46.4015,
+      "night": 52.3337
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 3,
+      "overall": 49.7121,
+      "day": 40.957,
+      "night": 49.7864
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 1,
+      "overall": 55.8827,
+      "day": 48.9193,
+      "night": 53.6327
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 2,
+      "overall": 53.181,
+      "day": 48.4721,
+      "night": 48.4767
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 3,
+      "overall": 50.2289,
+      "day": 47.9779,
+      "night": 43.7364
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 1,
+      "overall": 56.7341,
+      "day": 50.514,
+      "night": 55.4485
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 2,
+      "overall": 55.3211,
+      "day": 49.8276,
+      "night": 53.4534
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 3,
+      "overall": 53.3807,
+      "day": 47.8897,
+      "night": 50.8019
+    }
+  ],
+  "aggregates_fraction": {
+    "Avg-Missing_including_clean": 0.4959580639268107,
+    "Missing_only_mean": 0.45708314622396107,
+    "Degraded_mean_selected_conditions_levels": 0.5415679604658473
+  },
+  "notes": [
+    "Same fusion checkpoint with normalized input zeroing; not separately trained RGB/T models.",
+    "Synthetic fixed stress protocol; not real sensor-failure labels.",
+    "run.json and per-class CSV not supplied in this message."
+  ]
+}

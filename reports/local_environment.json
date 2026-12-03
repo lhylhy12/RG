@@ -1,0 +1,18 @@
+{
+  "python": "3.12.5",
+  "python_executable": "C:\\Users\\27176\\Desktop\\实验\\代码\\.venv-rgbt\\Scripts\\python.exe",
+  "packages": {
+    "torch": "IMPORT_FAILED",
+    "torchvision": "IMPORT_FAILED",
+    "numpy": "1.26.4",
+    "Pillow": "11.3.0",
+    "timm": "IMPORT_FAILED"
+  },
+  "errors": [
+    "torch 导入失败：ModuleNotFoundError: No module named 'torch'",
+    "torchvision 导入失败：ModuleNotFoundError: No module named 'torchvision'",
+    "timm 导入失败：ModuleNotFoundError: No module named 'torch'"
+  ],
+  "training_updates": 0,
+  "passed": false
+}

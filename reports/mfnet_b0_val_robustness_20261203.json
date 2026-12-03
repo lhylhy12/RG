@@ -1,0 +1,137 @@
+{
+  "source": "user pasted source_summary.txt",
+  "dataset": "mfnet",
+  "split": "val",
+  "samples": 392,
+  "metric": "mIoU9_percent",
+  "condition_values_reported_decimal_places": 4,
+  "inference": {
+    "precision": "fp32",
+    "scales": [
+      1.0
+    ],
+    "horizontal_flip": false,
+    "resolution": "native"
+  },
+  "conditions": [
+    {
+      "condition": "clean",
+      "severity": 0,
+      "overall": 62.9259,
+      "drop_from_clean_pp": 0.0
+    },
+    {
+      "condition": "rgb_only",
+      "severity": 0,
+      "overall": 53.0475,
+      "drop_from_clean_pp": 9.8784
+    },
+    {
+      "condition": "thermal_only",
+      "severity": 0,
+      "overall": 34.9313,
+      "drop_from_clean_pp": 27.9946
+    },
+    {
+      "condition": "low_light",
+      "severity": 1,
+      "overall": 61.6748,
+      "drop_from_clean_pp": 1.2511
+    },
+    {
+      "condition": "low_light",
+      "severity": 2,
+      "overall": 58.0087,
+      "drop_from_clean_pp": 4.9172
+    },
+    {
+      "condition": "low_light",
+      "severity": 3,
+      "overall": 48.8412,
+      "drop_from_clean_pp": 14.0847
+    },
+    {
+      "condition": "glare",
+      "severity": 1,
+      "overall": 60.9555,
+      "drop_from_clean_pp": 1.9704
+    },
+    {
+      "condition": "glare",
+      "severity": 2,
+      "overall": 59.9976,
+      "drop_from_clean_pp": 2.9283
+    },
+    {
+      "condition": "glare",
+      "severity": 3,
+      "overall": 57.5013,
+      "drop_from_clean_pp": 5.4246
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 1,
+      "overall": 60.925,
+      "drop_from_clean_pp": 2.0009
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 2,
+      "overall": 56.1883,
+      "drop_from_clean_pp": 6.7376
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 3,
+      "overall": 52.1509,
+      "drop_from_clean_pp": 10.775
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 1,
+      "overall": 58.3119,
+      "drop_from_clean_pp": 4.614
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 2,
+      "overall": 56.02,
+      "drop_from_clean_pp": 6.9059
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 3,
+      "overall": 54.453,
+      "drop_from_clean_pp": 8.4729
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 1,
+      "overall": 62.1974,
+      "drop_from_clean_pp": 0.7285
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 2,
+      "overall": 60.6584,
+      "drop_from_clean_pp": 2.2675
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 3,
+      "overall": 58.1904,
+      "drop_from_clean_pp": 4.7355
+    }
+  ],
+  "aggregates_fraction": {
+    "Avg-Missing_including_clean": 0.5030155584501691,
+    "Missing_only_mean": 0.43989381910094233,
+    "Degraded_mean_selected_conditions_levels": 0.5773828396930946
+  },
+  "notes": [
+    "Same fusion checkpoint with normalized input zeroing; not separately trained single-modality models.",
+    "Synthetic fixed stress protocol; not real sensor-failure labels.",
+    "Summary only: per-class CSV, per-image confusion matrices and server identity not provided.",
+    "One checkpoint; no seed-variance or significance estimate."
+  ]
+}

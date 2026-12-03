@@ -1,0 +1,30 @@
+{
+  "protocol": "cmx_b2_single_gpu_smoke_v1",
+  "dataset": "mfnet",
+  "seed": 42,
+  "classes": 9,
+  "crop_size": [
+    480,
+    640
+  ],
+  "global_batch": 2,
+  "epochs": 500,
+  "lr": 6e-05,
+  "weight_decay": 0.01,
+  "lr_power": 0.9,
+  "warmup_epochs": 10,
+  "train_scales": [
+    0.5,
+    0.75,
+    1,
+    1.25,
+    1.5,
+    1.75
+  ],
+  "workers_per_rank": 2,
+  "eval_every": 25,
+  "selection": "best_clean_val_mIoU9",
+  "precision": "fp16",
+  "pretrained_sha256": "ced22617efb7bae3c34ad0a80f20a9b8afb4d27368cb0835a23456baa9d0e092",
+  "purpose": "single GPU smoke/speed test; separate from formal baseline"
+}

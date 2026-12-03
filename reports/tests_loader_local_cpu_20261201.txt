@@ -1,0 +1,34 @@
+test_invalid_local_rank_rejected (test_launch.StartupTests.test_invalid_local_rank_rejected) ... ok
+test_missing_manifest_and_gpu_mismatch_reported_together (test_launch.StartupTests.test_missing_manifest_and_gpu_mismatch_reported_together) ... ok
+test_multiple_nodes_check_local_process_count (test_launch.StartupTests.test_multiple_nodes_check_local_process_count) ... ok
+test_no_cuda_rejected (test_launch.StartupTests.test_no_cuda_rejected) ... ok
+test_non_divisible_global_batch_rejected (test_launch.StartupTests.test_non_divisible_global_batch_rejected) ... ok
+test_raw_data_folder_not_accepted_as_prepared_data (test_launch.StartupTests.test_raw_data_folder_not_accepted_as_prepared_data) ... ok
+test_single_gpu_uses_single_process_and_keeps_global_batch (test_launch.StartupTests.test_single_gpu_uses_single_process_and_keeps_global_batch) ... ok
+test_three_processes_with_one_visible_gpu_rejected (test_launch.StartupTests.test_three_processes_with_one_visible_gpu_rejected) ... ok
+test_valid_three_gpu_startup (test_launch.StartupTests.test_valid_three_gpu_startup) ... ok
+test_asymmetric_extra_encoder_rejected (test_model_loading.ModelLoadingTests.test_asymmetric_extra_encoder_rejected) ... ok
+test_both_streams_loaded_and_all_fusion_state_preserved (test_model_loading.ModelLoadingTests.test_both_streams_loaded_and_all_fusion_state_preserved) ... ok
+test_legacy_non_zip_imagenet_checkpoint_supported (test_model_loading.ModelLoadingTests.test_legacy_non_zip_imagenet_checkpoint_supported) ... ok
+test_missing_encoder_key_rejected_before_loading (test_model_loading.ModelLoadingTests.test_missing_encoder_key_rejected_before_loading) ... ok
+test_model_wrapper_and_ddp_prefix_supported (test_model_loading.ModelLoadingTests.test_model_wrapper_and_ddp_prefix_supported) ... ok
+test_torch_legacy_partial_load_omits_bn_counter_from_missing_keys (test_model_loading.ModelLoadingTests.test_torch_legacy_partial_load_omits_bn_counter_from_missing_keys) ... ok
+test_unrecognized_uninitialized_branch_rejected (test_model_loading.ModelLoadingTests.test_unrecognized_uninitialized_branch_rejected) ... ok
+test_wrong_shape_rejected_before_loading (test_model_loading.ModelLoadingTests.test_wrong_shape_rejected_before_loading) ... ok
+test_all_conditions_deterministic_finite_without_input_mutation (test_protocol.CorruptionTests.test_all_conditions_deterministic_finite_without_input_mutation) ... ok
+test_blur_preserves_constant_pixels_and_shape (test_protocol.CorruptionTests.test_blur_preserves_constant_pixels_and_shape) ... ok
+test_corruption_only_changes_selected_sensor (test_protocol.CorruptionTests.test_corruption_only_changes_selected_sensor) ... ok
+test_missing_is_normalized_zero_and_other_stream_unchanged (test_protocol.CorruptionTests.test_missing_is_normalized_zero_and_other_stream_unchanged) ... ok
+test_seed_uses_sample_dataset_condition_severity (test_protocol.CorruptionTests.test_seed_uses_sample_dataset_condition_severity) ... ok
+test_augmentation_is_repeatable_and_label_interpolation_preserves_ids (test_protocol.DataTests.test_augmentation_is_repeatable_and_label_interpolation_preserves_ids) ... ok
+test_manifest_tamper_rejected (test_protocol.DataTests.test_manifest_tamper_rejected) ... ok
+test_pair_alpha_thermal_preservation_and_hash_tamper (test_protocol.DataTests.test_pair_alpha_thermal_preservation_and_hash_tamper) ... ok
+test_absent_class_keeps_fixed_denominator_and_gt_present_alternative (test_protocol.MetricTests.test_absent_class_keeps_fixed_denominator_and_gt_present_alternative) ... ok
+test_fmb_ignore_gt0_not_equivalent_to_drop_mean (test_protocol.MetricTests.test_fmb_ignore_gt0_not_equivalent_to_drop_mean) ... ok
+test_global_hist_not_mean_of_per_image_iou (test_protocol.MetricTests.test_global_hist_not_mean_of_per_image_iou) ... ok
+test_known_confusion_and_ignore255 (test_protocol.MetricTests.test_known_confusion_and_ignore255) ... ok
+
+----------------------------------------------------------------------
+Ran 29 tests in 0.136s
+
+OK

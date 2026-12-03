@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+datasets/
+weights/
+outputs/
+.venv/
+*.tar.gz
+*.zip

@@ -1,0 +1,17 @@
+test_all_conditions_deterministic_finite_without_input_mutation (test_protocol.CorruptionTests.test_all_conditions_deterministic_finite_without_input_mutation) ... ok
+test_blur_preserves_constant_pixels_and_shape (test_protocol.CorruptionTests.test_blur_preserves_constant_pixels_and_shape) ... ok
+test_corruption_only_changes_selected_sensor (test_protocol.CorruptionTests.test_corruption_only_changes_selected_sensor) ... ok
+test_missing_is_normalized_zero_and_other_stream_unchanged (test_protocol.CorruptionTests.test_missing_is_normalized_zero_and_other_stream_unchanged) ... ok
+test_seed_uses_sample_dataset_condition_severity (test_protocol.CorruptionTests.test_seed_uses_sample_dataset_condition_severity) ... ok
+test_augmentation_is_repeatable_and_label_interpolation_preserves_ids (test_protocol.DataTests.test_augmentation_is_repeatable_and_label_interpolation_preserves_ids) ... ok
+test_manifest_tamper_rejected (test_protocol.DataTests.test_manifest_tamper_rejected) ... ok
+test_pair_alpha_thermal_preservation_and_hash_tamper (test_protocol.DataTests.test_pair_alpha_thermal_preservation_and_hash_tamper) ... ok
+test_absent_class_keeps_fixed_denominator_and_gt_present_alternative (test_protocol.MetricTests.test_absent_class_keeps_fixed_denominator_and_gt_present_alternative) ... ok
+test_fmb_ignore_gt0_not_equivalent_to_drop_mean (test_protocol.MetricTests.test_fmb_ignore_gt0_not_equivalent_to_drop_mean) ... ok
+test_global_hist_not_mean_of_per_image_iou (test_protocol.MetricTests.test_global_hist_not_mean_of_per_image_iou) ... ok
+test_known_confusion_and_ignore255 (test_protocol.MetricTests.test_known_confusion_and_ignore255) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.157s
+
+OK

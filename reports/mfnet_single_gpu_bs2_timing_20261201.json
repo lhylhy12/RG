@@ -1,0 +1,46 @@
+{
+  "epochs_measured": 3,
+  "exclude_first_epoch_when_possible": true,
+  "steady_epoch_seconds": 123.52605056762695,
+  "projected_training_hours_without_validation_checkpoint_io": 17.15639591217041,
+  "benchmark_only": true,
+  "records": [
+    {"epoch": 1, "seconds": 125.57012176513672, "seconds_per_step": 0.31951684927515706, "samples_per_second": 6.259450806857663, "max_rank_peak_allocated_GiB": 4.443680286407471, "max_rank_peak_reserved_GiB": 4.759765625, "rank0_mean_loss": 1.3892716919344497, "updates": 391, "skipped_amp_updates": 2},
+    {"epoch": 2, "seconds": 122.96532440185547, "seconds_per_step": 0.3128888661624821, "samples_per_second": 6.392045918826037, "max_rank_peak_allocated_GiB": 4.443680763244629, "max_rank_peak_reserved_GiB": 4.759765625, "rank0_mean_loss": 0.6701849369336934, "updates": 784, "skipped_amp_updates": 2},
+    {
+      "epoch": 3,
+      "seconds": 124.08677673339844,
+      "seconds_per_step": 0.3157424344361283,
+      "samples_per_second": 6.33427687213383,
+      "max_rank_peak_allocated_GiB": 4.443680763244629,
+      "max_rank_peak_reserved_GiB": 4.759765625,
+      "rank0_mean_loss": 0.3633923571528369,
+      "updates": 1177,
+      "skipped_amp_updates": 2,
+      "validation_seconds": 36.93076993001159,
+      "validation": {
+        "mIoU9": {
+          "mIoU": 0.2651649992254361,
+          "IoU_per_class": [0.9594367648158828, 0.5952774730375066, 0.5657405145425559, 0.21990926618295686, 0.010021210801082679, 0.023571499219010972, 0.0, 0.01066566249214335, 0.0018626019377860727],
+          "present_GT_mIoU": 0.2651649992254361,
+          "zero_union_policy": "IoU=0; fixed class denominator",
+          "absent_GT_classes": [],
+          "pixel_accuracy": 0.9513384802163053,
+          "evaluated_pixels": 120422400,
+          "confusion_matrix": [
+            [109411204,1160176,198971,31043,14123,8883,24,72,26],
+            [345573,3850897,22446,402,1,352,0,0,0],
+            [201453,100824,801273,2296,9,143,0,8,0],
+            [677555,889858,78003,474604,1063,1222,0,0,0],
+            [666877,9384,1080,418,7016,109,0,0,0],
+            [451734,30157,3340,1405,8,12631,0,0,0],
+            [70039,4119,0,0,27,1132,0,0,0],
+            [270914,54873,6386,311,0,24743,0,3852,0],
+            [528243,17,94,1,0,0,0,0,986]
+          ]
+        }
+      }
+    }
+  ],
+  "note": "训练时间包含加载/反传/同步；验证与存盘另计。三轮测速只是本机实测外推，不能跨设备套用。"
+}

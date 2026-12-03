@@ -1,0 +1,29 @@
+{
+  "protocol": "cmx_b2_controlled_baseline_v1",
+  "dataset": "fmb",
+  "seed": 42,
+  "classes": 15,
+  "crop_size": [
+    480,
+    640
+  ],
+  "global_batch": 6,
+  "epochs": 500,
+  "lr": 6e-05,
+  "weight_decay": 0.01,
+  "lr_power": 0.9,
+  "warmup_epochs": 10,
+  "train_scales": [
+    0.5,
+    0.75,
+    1,
+    1.25,
+    1.5,
+    1.75
+  ],
+  "workers_per_rank": 4,
+  "eval_every": 25,
+  "selection": "fixed_final_epoch_no_test_selection",
+  "precision": "fp16",
+  "pretrained_sha256": "ced22617efb7bae3c34ad0a80f20a9b8afb4d27368cb0835a23456baa9d0e092"
+}

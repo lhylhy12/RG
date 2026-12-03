@@ -1,0 +1,213 @@
+{
+  "status": "local_data_protocol_verified",
+  "python": "3.12.5",
+  "tests_run": 29,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "vendor_files_verified": 33,
+  "pretrained_sha256": "ced22617efb7bae3c34ad0a80f20a9b8afb4d27368cb0835a23456baa9d0e092",
+  "datasets": {
+    "MFNet": {
+      "manifest_sha256": "1587ab220556fae41fb3106a4145f75e18da5a04803ae5cd711e664ba84efa1b",
+      "counts": {
+        "train": 784,
+        "val": 392,
+        "test": 393,
+        "test_day": 205,
+        "test_night": 188
+      },
+      "stats": {
+        "train": {
+          "count": 784,
+          "sizes": {
+            "480x640": 784
+          },
+          "label_values": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "label_histogram": [
+            221252408,
+            10902426,
+            3324364,
+            1027788,
+            1548814,
+            1313666,
+            363618,
+            422237,
+            689479
+          ],
+          "ignore255_pixels": 0,
+          "thermal_equal_rgb_channels": null
+        },
+        "val": {
+          "count": 392,
+          "sizes": {
+            "480x640": 392
+          },
+          "label_values": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "label_histogram": [
+            110824522,
+            4219671,
+            1106006,
+            2122305,
+            684884,
+            499275,
+            75317,
+            361079,
+            529341
+          ],
+          "ignore255_pixels": 0,
+          "thermal_equal_rgb_channels": null
+        },
+        "test": {
+          "count": 393,
+          "sizes": {
+            "480x640": 393
+          },
+          "label_values": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "label_histogram": [
+            112023545,
+            4854504,
+            1345972,
+            1261567,
+            602620,
+            355314,
+            17794,
+            85246,
+            183038
+          ],
+          "ignore255_pixels": 0,
+          "thermal_equal_rgb_channels": null
+        }
+      }
+    },
+    "FMB": {
+      "manifest_sha256": "258cd51aeb0fb56c8f4f17cc1eb4409ac355528c42a17f9be67330cda7ea732b",
+      "counts": {
+        "train": 1220,
+        "test": 280
+      },
+      "stats": {
+        "train": {
+          "count": 1220,
+          "sizes": {
+            "600x800": 1220
+          },
+          "label_values": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14
+          ],
+          "label_histogram": [
+            11334716,
+            78769340,
+            9213270,
+            88089441,
+            570160,
+            1461905,
+            140673781,
+            210014694,
+            1920709,
+            30152360,
+            2137525,
+            2000923,
+            277451,
+            9115,
+            8974610
+          ],
+          "ignore255_pixels": 0,
+          "thermal_equal_rgb_channels": 1220
+        },
+        "test": {
+          "count": 280,
+          "sizes": {
+            "600x800": 280
+          },
+          "label_values": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            14
+          ],
+          "label_histogram": [
+            1898495,
+            15228227,
+            2145337,
+            26370748,
+            246016,
+            569683,
+            31563932,
+            43710232,
+            853807,
+            7852113,
+            513693,
+            1147264,
+            54635,
+            0,
+            2245818
+          ],
+          "ignore255_pixels": 0,
+          "thermal_equal_rgb_channels": 280
+        }
+      }
+    }
+  },
+  "training_updates": 0,
+  "server_training": "not run",
+  "cpu_model_preflight": "passed: both streams loaded, fusion preserved, CPU forward and immutable state verified",
+  "gpu_ddp_validation": "pending user server, 3x3090",
+  "torch_local": "2.5.1+cpu",
+  "cpu_model_preflight_report": "reports/preflight_local_cpu_20261201.json",
+  "server_single_gpu_validation": "pending user server"
+}
