@@ -595,3 +595,18 @@ FFM：5受损条件×3关闭方案共15项，14项降分；唯一正差是缺RGB
 结论范围：本轮只检验前两阶段、五项条件、CrossPath完整end_proj残差关闭（同时包含单流和跨注意力变换）及ChannelEmbed变换关闭。不是cross_attn-only，也未含眩光/坏块，不宣称所有融合模块或所有软门控都无效。若继续追查FFM，现有脚本的attention模式可隔离纯跨注意力，属于有明确鉴别目的的零训练补测；本轮不支持直接再开FFM门控重训。否则先从已有指标定位B1缺RGB/模糊等剩余错误的类别与漏检/误检分解。
 
 当前实验角色：B1保留为均衡主基线，Static为零参数专项对照，现有Gate保留负结果并停止盲调。接下来的解释应围绕B1之后仍存在的错误，不再照搬旧B0的早期污染叙事。本次只新增1个结果JSON和更新本记录，不改模型/训练/增强/配置，不启动新训练，不读取真实test/封存集。
+
+
+## 2026-12-04：任务0.1，B1_moddrop主协议基线（实现准备，尚未训练）
+
+原B1改称B1_rob，历史目录和结果不重命名。其真实抽样为50%原始Clean，另50%抽增强，其中dropout/global/local条件概率为40%/30%/30%，因此整路缺失边际概率是20%，两个方向各10%。B1_moddrop保留同一seed/epoch/sample_id的原抽样，遇到global/local直接改为Clean，不重抽、不执行退化；得到80% Clean、10% rgb_only（缺T）、10% thermal_only（缺RGB）。这保留了与B1_rob完全相同的缺失事件及方向。以上是设计概率，不承诺有限样本计数恰好80/10/10。
+
+独立配置configs/mfnet_b1_moddrop_seed42_2gpu_bs8_v1.json，固定arm=B1，原版CMX MiT-B2、原CE、seed42、500轮、全局BS8（双卡每卡4）、AdamW lr6e-5/wd0.01、10轮warmup与poly0.9、原翻转/缩放/裁剪、每25轮Clean-val选模均不变；benchmark/TF32、AMP与常驻worker沿用原配方。只关闭所有global/local输入退化，训练仅Clean与归一化后整路置零。主协议的训练不含val18的五类合成退化；val18仍是已曝光开发评测，不称未见测试集。
+
+训练保留周期性last.pth供恢复，最佳Clean-val写best_clean_val.pth；正式第500轮结束把last.pth原子改名last_ep500.pth（含优化器/RNG等，可恢复，无重复大文件）。测速不生成这两个正式结论检查点。原B1配置仍写best.pth/last.pth。
+
+两个固定检查点均用现有eval_b1.py跑MFNet val392完整18项，FP32、原分辨率、单尺度、不翻转、原robust_v1.json和normalized-zero口径；best为主，last只作末轮对照，不根据val18重新挑epoch。训练及评测输出放服务器外层../outputs。本机整理与验证代码，正式500轮及val18由用户服务器执行，当前没有新增真实结果。
+
+B1_moddrop配置不同，完整input-plan SHA理应不同于B1_rob；相同的是样本顺序、几何种子以及保留的缺失事件。不得将两种配方的完整计划SHA不同误报为配对失败。
+
+本机验收完成：2048组原B1增强输出与Git原实现逐元素一致，覆盖Clean/缺失/低光/噪声/模糊/眩光/遮挡；其中408组缺失在B1_moddrop中保持相同事件、方向与输入，其余全部回到Clean。18组真实train样本跨epoch核对顺序、几何、GT与归一化置零，均通过，未读取真实val/test。检查点保存验证最佳epoch不被末轮覆盖、500轮重命名、测速不生成正式检查点以及原配置best.pth/last.pth兼容。原CMX加载ImageNet严格覆盖，B1包装为原对象，新增参数0，初始state SHA=49187f1486259963beda29a808349c83f6f9762cca64cfba737e3a12c284b4f5。best_clean_val与last_ep500两种文件通过eval_b1.py完整18项CPU合成preview流程、严格加载及参数/BN更新0审计，临时数据与检查点已清理；这些是实现验收，不能当正式指标。本次仅新增1个配置，修改增强/训练入口及两份中文文档，不新增永久测试、缓存、依赖或压缩包。正式服务器训练与两次真实val18仍待执行。

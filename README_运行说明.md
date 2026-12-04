@@ -702,3 +702,42 @@ CUDA_VISIBLE_DEVICES=4 python -u tools/diagnose_b1_frm_ffm.py \
 中断保持同一命令/权重/代码/协议，追加 `--resume`；若只需小预览，可加 `--limit 2` 并换独立输出目录，所有结果标记preview_only，不冒充完整392张结果。审计要求模型state SHA、BN计数及所有forward hook计数前后一致；通过才打印COMPLETE。relL2降低不能替代分割收益，扣Clean与四格交互差分仅作描述。
 
 本机已通过真实CMX结构上的原路完全一致、CrossPath/ChannelEmbed保留路径、FFM不改变FRM编码特征、异常hook清理与state SHA检查。完整CLI以临时合成预览输入跑通31个统计单元、6个native矩阵核验、双参照relL2、同身份恢复、定义改变拒绝恢复与错误Clean先停止。正式B1 val392诊断仍由用户服务器运行，本机没有产生该诊断成绩。
+
+
+## 任务0.1：B1_moddrop（原版CMX，仅Clean与整路缺失，2026-12-04）
+
+新增配置 `configs/mfnet_b1_moddrop_seed42_2gpu_bs8_v1.json`；同步时同时更新 `rgbt/augment.py`、`train_b1.py`。依赖、vendor模型、原B1配置和原18项评测协议均不修改。原B1现称B1_rob，原输出目录保留。
+
+**真实训练概率：80% Clean、10% RGB only（缺T）、10% Thermal only（缺RGB）**。原B1先以50%进入增强，再以40%选择整路缺失，所以缺失总概率20%。新组沿用原抽样，只把global/local事件变为Clean，不把缺失增至50%，也不重抽缺失方向；无低光/眩光/模糊/噪声/局部遮挡。缺失仍是归一化后整路输入张量置0。
+
+网络必须使用 `--arm B1`：原版CMX MiT-B2、零新增参数；seed42、500轮、双卡总BS8（每卡4）、99步/轮、原AdamW/学习率/几何增强/每25轮Clean-val选模均沿用B1_rob。49500是计划步数，AMP跳步时真实参数更新可能略少。数据顺序、几何种子与原缺失事件配对；配方不同导致完整input-plan SHA不同属于预期。
+
+服务器先进入代码目录，按顺序执行下面三条命令；卡0/1须空闲，可同时换成其他两张空闲卡。训练不接触test。代码在RG，数据/权重/输出均在外层。
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG
+conda activate rgbt-cmx
+
+CUDA_VISIBLE_DEVICES=0,1 torchrun --nproc_per_node=2 --master_port=29503 train_b1.py \
+  --config configs/mfnet_b1_moddrop_seed42_2gpu_bs8_v1.json --arm B1 \
+  --data ../datasets/MFNet --pretrained ../weights/mit_b2.pth \
+  --output ../outputs/mfnet_B1_moddrop_seed42_v1 --verify-data
+```
+
+启动打印 `experiment=B1_moddrop`、`arm=B1`、`extra_parameters=0`、`per_gpu_batch=4`，以及 `augmentation_marginals` 的0.8/0.1/0.1/0/0。最佳按训练期间的Clean-val选择，文件名 `best_clean_val.pth`。训练中每25轮保存可恢复 `last.pth`；正式500轮完成把它改名 `last_ep500.pth`，不保留重复的大检查点。中断恢复时原命令加 `--resume ../outputs/mfnet_B1_moddrop_seed42_v1/last.pth`；不要从原B1_rob恢复。
+
+正式训练出现COMPLETE且epoch=500后，对两个检查点分别跑原口径val18，不根据这18项重新挑epoch。最佳检查点为主结果，末轮仅作对照。
+
+```bash
+CUDA_VISIBLE_DEVICES=0 python -u eval_b1.py \
+  --data ../datasets/MFNet --split val --conditions all \
+  --checkpoint ../outputs/mfnet_B1_moddrop_seed42_v1/best_clean_val.pth \
+  --output ../outputs/eval_mfnet_B1_moddrop_best_val18_v1 --verify-data
+
+CUDA_VISIBLE_DEVICES=0 python -u eval_b1.py \
+  --data ../datasets/MFNet --split val --conditions all \
+  --checkpoint ../outputs/mfnet_B1_moddrop_seed42_v1/last_ep500.pth \
+  --output ../outputs/eval_mfnet_B1_moddrop_last_val18_v1 --verify-data
+```
+
+两次均为MFNet val392、FP32、原分辨率、单尺度无翻转，原 `protocols/robust_v1.json` 的18项（Clean+两缺失+五退化×三级）。各自输出中文 `source_summary.txt`、完整 `source_report.json`、`metrics.csv` 和模型只读审计；本机准备代码不等于服务器已训练/评测，实际结果待回传。

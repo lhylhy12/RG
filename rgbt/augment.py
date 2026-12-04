@@ -20,8 +20,23 @@ def validate_recipe(recipe):
     weights = recipe['kind_probabilities']
     if set(weights) != {'dropout','global','local'} or any(v < 0 for v in weights.values()) or not np.isclose(sum(weights.values()),1):
         raise ValueError('dropout/global/local条件概率必须非负且和为1')
+    enabled = recipe.get('enabled_kinds', ['dropout', 'global', 'local'])
+    if not isinstance(enabled, list) or len(enabled) != len(set(enabled)) or set(enabled) - set(weights):
+        raise ValueError('enabled_kinds必须是不重复的dropout/global/local子集')
     if recipe['reserved_families'] != list(RESERVED_FAMILIES):
         raise ValueError('保留家族列表变化；先核对封存曝光政策')
+
+
+def augmentation_probabilities(recipe):
+    """实际边际概率：被禁用的增强事件归回Clean，保留原缺失抽样。"""
+    validate_recipe(recipe)
+    enabled = set(recipe.get('enabled_kinds', ['dropout', 'global', 'local']))
+    damaged = 1.0 - recipe['clean_probability']
+    weights = recipe['kind_probabilities']
+    active = {k: damaged * v if k in enabled else 0.0 for k, v in weights.items()}
+    return {'clean': 1.0 - sum(active.values()),
+            'rgb_only': active['dropout'] / 2, 'thermal_only': active['dropout'] / 2,
+            'global': active['global'], 'local': active['local']}
 
 
 def _normalize_unit(a, protocol):
@@ -51,40 +66,42 @@ def augment_pair(rgb, thermal, protocol, recipe, *, seed, epoch, sample_id):
         target='rgb' if rng.integers(0,2)==0 else 'thermal'
         kinds=['dropout','global','local']
         kind=str(rng.choice(kinds,p=[recipe['kind_probabilities'][k] for k in kinds]))
-        damaged=a.copy() if target=='rgb' else b.copy()
-        info.update(kind=kind,damaged_modality=target)
-        if kind=='dropout':
-            info['operation']='normalized_zero';mask[:]=True
-        elif kind=='global':
-            operations=['low_light','noise','blur'] if target=='rgb' else ['noise','blur']
-            op=operations[int(rng.integers(0,len(operations)))];info['operation']=op;mask[:]=True
-            if op=='low_light':
-                gamma=float(rng.uniform(*recipe['rgb_gamma']));gain=float(rng.uniform(*recipe['rgb_gain']))
-                damaged=gain*damaged**gamma
-            elif op=='noise':
-                sigma=float(rng.uniform(*recipe['rgb_noise_sigma' if target=='rgb' else 'thermal_noise_sigma']))
-                shape=damaged.shape if target=='rgb' else (h,w,1)
-                damaged=damaged+rng.normal(0,sigma,shape)
+        # 保留原随机抽样；禁用事件直接成为Clean，不改变dropout位置与方向。
+        if kind in recipe.get('enabled_kinds', kinds):
+            damaged=a.copy() if target=='rgb' else b.copy()
+            info.update(kind=kind,damaged_modality=target)
+            if kind=='dropout':
+                info['operation']='normalized_zero';mask[:]=True
+            elif kind=='global':
+                operations=['low_light','noise','blur'] if target=='rgb' else ['noise','blur']
+                op=operations[int(rng.integers(0,len(operations)))];info['operation']=op;mask[:]=True
+                if op=='low_light':
+                    gamma=float(rng.uniform(*recipe['rgb_gamma']));gain=float(rng.uniform(*recipe['rgb_gain']))
+                    damaged=gain*damaged**gamma
+                elif op=='noise':
+                    sigma=float(rng.uniform(*recipe['rgb_noise_sigma' if target=='rgb' else 'thermal_noise_sigma']))
+                    shape=damaged.shape if target=='rgb' else (h,w,1)
+                    damaged=damaged+rng.normal(0,sigma,shape)
+                else:
+                    k=int(rng.choice(recipe['blur_kernels']));axis=int(rng.integers(0,2))
+                    damaged=_box_blur(damaged,k,axis)
             else:
-                k=int(rng.choice(recipe['blur_kernels']));axis=int(rng.integers(0,2))
-                damaged=_box_blur(damaged,k,axis)
-        else:
-            op='glare' if target=='rgb' and rng.integers(0,2)==0 else 'cutout';info['operation']=op
-            if op=='glare':
-                cy,cx=rng.uniform(0,h),rng.uniform(0,w)
-                radius=min(h,w)*rng.uniform(*recipe['glare_radius_fraction'])
-                strength=float(rng.uniform(*recipe['glare_strength']));yy,xx=np.ogrid[:h,:w]
-                alpha=strength*np.exp(-((yy-cy)**2+(xx-cx)**2)/(2*radius**2))
-                damaged=damaged*(1-alpha[...,None])+alpha[...,None];mask=alpha>=.25
-            else:
-                area=h*w*rng.uniform(*recipe['cutout_area_fraction'])
-                low=max(.5,area/(h*h));high=min(2.,w*w/area)
-                aspect=float(np.exp(rng.uniform(np.log(low),np.log(high))))
-                bh,bw=min(h,max(1,round(np.sqrt(area/aspect)))),min(w,max(1,round(np.sqrt(area*aspect))))
-                y,x=int(rng.integers(0,h-bh+1)),int(rng.integers(0,w-bw+1))
-                damaged[y:y+bh,x:x+bw]=0;mask[y:y+bh,x:x+bw]=True
-        if target=='rgb':a=damaged
-        else:b=damaged
+                op='glare' if target=='rgb' and rng.integers(0,2)==0 else 'cutout';info['operation']=op
+                if op=='glare':
+                    cy,cx=rng.uniform(0,h),rng.uniform(0,w)
+                    radius=min(h,w)*rng.uniform(*recipe['glare_radius_fraction'])
+                    strength=float(rng.uniform(*recipe['glare_strength']));yy,xx=np.ogrid[:h,:w]
+                    alpha=strength*np.exp(-((yy-cy)**2+(xx-cx)**2)/(2*radius**2))
+                    damaged=damaged*(1-alpha[...,None])+alpha[...,None];mask=alpha>=.25
+                else:
+                    area=h*w*rng.uniform(*recipe['cutout_area_fraction'])
+                    low=max(.5,area/(h*h));high=min(2.,w*w/area)
+                    aspect=float(np.exp(rng.uniform(np.log(low),np.log(high))))
+                    bh,bw=min(h,max(1,round(np.sqrt(area/aspect)))),min(w,max(1,round(np.sqrt(area*aspect))))
+                    y,x=int(rng.integers(0,h-bh+1)),int(rng.integers(0,w-bw+1))
+                    damaged[y:y+bh,x:x+bw]=0;mask[y:y+bh,x:x+bw]=True
+            if target=='rgb':a=damaged
+            else:b=damaged
     a,b=_normalize_unit(a,protocol),_normalize_unit(b,protocol)
     if info['kind']=='dropout':
         (a if target=='rgb' else b).fill(0)

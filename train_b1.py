@@ -18,7 +18,7 @@ from rgbt.launch import validate_startup
 from rgbt.model import build_model, load_imagenet, parameter_groups
 from rgbt.robustness import all_scores
 from rgbt.runtime import code_identity, validate, model_state_sha
-from rgbt.augment import StrongTrainDataset
+from rgbt.augment import StrongTrainDataset, augmentation_probabilities
 from rgbt.b3_modules import ARMS, attach_variant, INDEPENDENT_GATE_VERSION
 
 
@@ -26,6 +26,17 @@ def atomic_save(path, value):
     temp = path.with_suffix(path.suffix + ".tmp")
     torch.save(value, temp)
     os.replace(temp, path)
+
+
+def save_checkpoints(out, state, config, *, is_best, benchmark_only):
+    """原配方文件名不变；新协议显式命名最佳与正式末轮检查点。"""
+    atomic_save(out / "last.pth", state)
+    if is_best and not benchmark_only:
+        atomic_save(out / config.get("best_checkpoint", "best.pth"),
+                    {"model": state["model"], "epoch": state["epoch"],
+                     "run": state["run"], "val_mIoU9": state["best_val"]})
+    if not benchmark_only and state["epoch"] == config["epochs"] and config.get("final_checkpoint"):
+        os.replace(out / "last.pth", out / config["final_checkpoint"])
 
 
 def rng_state():
@@ -110,7 +121,9 @@ def main():
     optimizer = torch.optim.AdamW(parameter_groups(model, cfg["weight_decay"]), lr=cfg["lr"], betas=(0.9, 0.999))
     amp = cfg["precision"] == "fp16"
     scaler = torch.amp.GradScaler("cuda", enabled=amp)
-    run = {"arm": args.arm, "gate_architecture": INDEPENDENT_GATE_VERSION if args.arm == "M1_gate" else None,
+    run = {"experiment": cfg.get("experiment", args.arm),
+           "augmentation_marginals": augmentation_probabilities(cfg["strong_augment"]),
+           "arm": args.arm, "gate_architecture": INDEPENDENT_GATE_VERSION if args.arm == "M1_gate" else None,
            "shared_initial_sha256": shared_initial_sha,
            "base_parameters": original_params, "extra_parameters": extra_params,
            "training_loss": "original segmentation cross-entropy; no auxiliary loss",
@@ -125,7 +138,7 @@ def main():
            "normalization": "SyncBatchNorm" if world > 1 else "BatchNorm2d",
            "evaluation": "float32 tensors; TF32 follows recorded backend flags; native-resolution single scale; no flip",
            "augmentation": {"geometry": "shared flip/scale/crop, then single-modality strong augmentation, then normalized zero padding", "strong": cfg["strong_augment"]},
-           "note": "B1/M1 paired comparison; shared initial SHA and global input-plan SHA must match across arms; gate does not have proven fault-detection ability yet"}
+           "note": "Same-recipe arms must match shared initial SHA and global input-plan SHA; different recipes have different plan SHA. B1_moddrop retains B1_rob sampling/geometry and dropout events; gate benefit remains unproven"}
     out = Path(args.output)
     # 仅 rank0 检查，再广播；否则快 rank 先写 run.json 会使慢 rank 误认为目录已被使用。
     problem = ["输出已有 run.json，请换目录或显式 --resume" if rank == 0 and
@@ -153,7 +166,7 @@ def main():
     if rank == 0:
         out.mkdir(parents=True, exist_ok=True)
         write_json(out / "run.json", run)
-        print(json.dumps({k:run[k] for k in ["arm", "gate_architecture", "shared_initial_sha256", "extra_parameters", "world_size", "per_gpu_batch", "steps_per_epoch", "planned_updates", "benchmark_only", "backends", "train_loader"]}), flush=True)
+        print(json.dumps({k:run[k] for k in ["experiment", "arm", "augmentation_marginals", "gate_architecture", "shared_initial_sha256", "extra_parameters", "world_size", "per_gpu_batch", "steps_per_epoch", "planned_updates", "benchmark_only", "backends", "train_loader"]}), flush=True)
     if world > 1:
         dist.barrier()
     wrapped = DistributedDataParallel(model, device_ids=[local], find_unused_parameters=False) if world > 1 else model
@@ -243,9 +256,8 @@ def main():
                          "epoch": epoch + 1, "updates": update_count, "best_val": best, "run": run,
                          "skipped_amp_updates": skipped_updates,
                          "rng_per_rank": states}
-                atomic_save(out / "last.pth", state)
-                if is_best and not args.benchmark_epochs:
-                    atomic_save(out / "best.pth", {"model": model.state_dict(), "epoch": epoch + 1, "run": run, "val_mIoU9": best})
+                save_checkpoints(out, state, cfg, is_best=is_best,
+                                 benchmark_only=bool(args.benchmark_epochs))
             if world > 1:
                 dist.barrier()
     if rank == 0:
