@@ -741,3 +741,101 @@ CUDA_VISIBLE_DEVICES=0 python -u eval_b1.py \
 ```
 
 两次均为MFNet val392、FP32、原分辨率、单尺度无翻转，原 `protocols/robust_v1.json` 的18项（Clean+两缺失+五退化×三级）。各自输出中文 `source_summary.txt`、完整 `source_report.json`、`metrics.csv` 和模型只读审计；本机准备代码不等于服务器已训练/评测，实际结果待回传。
+
+
+## 2026-12-05：原版CMX公开源码兼容复现分支（MFNet MiT-B2）
+
+本轮目标是对齐原论文可核实的训练参数与公开仓库执行行为，独立于原seed42控制协议。新增/修改文件必须完整同步，尤其不要漏配置：
+
+| 类型 | 文件 | 用途 |
+|---|---|---|
+| 新增 | configs/mfnet_b2_official.json | 本轮唯一新配置 |
+| 新增 | rgbt/cmx_official.py | 官方OpenCV读取、训练预处理与评测计算 |
+| 新增 | eval_cmx_official.py | 单文件/周期目录SS和MS+Flip批量test评测 |
+| 修改 | train_baseline.py | 仅official_periodic分支不跑val、周期保存、官方LR时序/DDP初始化 |
+| 修改 | rgbt/data.py | 可选train_repeat；官方分支OpenCV与完整重复列表；旧默认分支不变 |
+| 修改 | requirements-server.txt | 增加opencv-python-headless==4.10.0.84 |
+| 修改 | README_运行说明.md、project_rgbt.md | 本节说明及中文记录 |
+
+vendor/cmx、configs/mfnet_b2_seed42.json、eval_robust.py不修改。没有新压缩包、永久测试文件或训练缓存。既有Arm2/Moddrop配置不改。
+
+### 已核实的论文/源码，以及Gemini规格里的差异
+
+- [CMX原论文IV-B及Appendix A](https://arxiv.org/html/2203.04838v5)：MiT-B2/ImageNet、MLP512、AdamW6e-5/wd.01、poly.9、warmup10、500ep、BS8、480x640；论文MFNet用4张2080Ti，本轮按用户机器用2张3090。
+- [官方config.py](https://github.com/huaaaliu/RGBX_Semantic_Segmentation/blob/main/config.py)公开默认数据集为NYUDepthv2，不存在可以原封不动照搬的MFNet完整配置。seed字段12345；但train.py在DDP中用local_rank替代torch seed，因此双卡实际torch初始化种子0/1，已如实实现并记录。
+- 按用户最新确认，取消人为两遍重复，train_repeat=1，只使用train784原图并保留在线随机水平翻转。官方步数公式为num_train_imgs//BS+1，所以784//8+1=99步/轮、500轮共49500次计划更新。每轮数据长度792：原图一遍加8张尾部样本；这8张来自源码+1补齐，不是整轮加倍。
+- 公开loader每次getitem生成新torch随机尾部；本分支采用可复现的每epoch固定尾部及无状态增强种子。增强算法/分布对齐，但不能称为原历史随机轨迹逐位复刻。现代PyTorch/CUDA与两卡/四卡的差异也应保留说明。
+- 公开loader把cv2.COLOR_BGR2RGB当imread flag传入，结果实际BGR；新分支默认按这个行为读RGB，热像灰度复制3通道，GT保留0..8且255忽略，不减1。旧分支继续Pillow RGB。
+- 官方训练OpenCV线性缩放、GT最近邻、float64归一化后转换FP32、居中padding、原随机裁剪边界；LR在optimizer.step之后更新下一步LR（第一步使用初始LR）。新分支复现这些行为，旧分支不动。
+- 原config实际默认SS=[1]/flip=False；[.75,1,1.25]+flip只是注释给出的备选。MS使用exp(原logits+逆翻转logits)、滑窗分数相加且不除覆盖次数、OpenCV缩放score后累加尺度，不等同eval_robust.py的平均logits。
+- CPU与源码对照进一步确认公开矩形滑窗把高宽索引交换了。为复现当前公开代码，本入口保留该行为，包括可能出现负起点；JSON/中文摘要均标明。SS不触发；MS不保证提分。修正滑窗将是另一评测协议，本轮不加入。
+- 评测采用官方nanmean，零并集类排除出均值，CSV空值表示该类无并集；overall仍为9个标签，包含unlabeled。day/night也按各自混淆矩阵计算，不平均图像或昼夜mIoU。
+
+以上适合称为“公开源码兼容的MFNet复现适配”，不能声称保证重现论文58.2或逐位复原历史实验。官方权重文件名59.0也不是实测结果。
+
+### 服务器运行顺序
+
+代码位置/home/data/disk3/lhy/RGBT/RG；数据/权重/输出仍在上一级。同步上述6个代码/配置/依赖文件，文档可同步供查看。先补OpenCV依赖（旧环境已有torch等）：
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG
+conda activate rgbt-cmx
+python -m pip install opencv-python-headless==4.10.0.84
+```
+
+命令1：先验证官方权重。将本机F:\down\CMXPTH\MFNet_CMX+Segformer-B2_59.0.pth上传为服务器../weights/MFNet_CMX+Segformer-B2_59.0.pth，不是ImageNet mit_b2.pth。
+
+```bash
+CUDA_VISIBLE_DEVICES=6 python -u eval_cmx_official.py \
+  --data ../datasets/MFNet \
+  --checkpoint '../weights/MFNet_CMX+Segformer-B2_59.0.pth' \
+  --output ../outputs/eval_mfnet_official_downloaded_SS_MS_v1 \
+  --verify-data
+```
+
+命令2：同配置先3轮测速，再另开正式500轮（两个不同输出目录，不从测速权重接着训）。
+
+```bash
+CUDA_VISIBLE_DEVICES=6,7 torchrun --nproc_per_node=2 --master_port=29531 train_baseline.py \
+  --config configs/mfnet_b2_official.json \
+  --data ../datasets/MFNet --pretrained ../weights/mit_b2.pth \
+  --output ../outputs/mfnet_b2_official_fp32_benchmark3 \
+  --benchmark-epochs 3 --verify-data
+```
+
+测速查看timing_summary.json的steady_epoch_seconds与max_rank_peak_allocated_GiB/reserved，预期steps_per_epoch=99。第一轮cudnn autotune有额外成本，外推默认剔除第一轮。该分支训练不读val/test，即使测速也不跑val；不输出正式epoch_*.pth。
+
+```bash
+CUDA_VISIBLE_DEVICES=6,7 torchrun --nproc_per_node=2 --master_port=29531 train_baseline.py \
+  --config configs/mfnet_b2_official.json \
+  --data ../datasets/MFNet --pretrained ../weights/mit_b2.pth \
+  --output ../outputs/mfnet_b2_official_fp32_seed12345_v1 \
+  --verify-data
+```
+
+训练FP32不启用AMP；配置同时显式关闭TF32，开启benchmark、关闭强制deterministic。workers_per_rank16、persistent_workers=False沿用公开DataLoader风格。每25轮保留last.pth供恢复；250/275/.../500保存epoch_{ep}.pth共11份，不选唯一best、不读val。因PyTorch版本/采样适配/TF32等边界，不能承诺与2018–2023软件环境每一步完全相同。此处未实测3090耗时/显存，不编造训练时间。
+
+命令3：训练结束后扫描11份周期权重。
+
+```bash
+CUDA_VISIBLE_DEVICES=6 python -u eval_cmx_official.py \
+  --data ../datasets/MFNet \
+  --checkpoint ../outputs/mfnet_b2_official_fp32_seed12345_v1 \
+  --output ../outputs/eval_mfnet_b2_official_periodic_SS_MS_v1 \
+  --verify-data
+```
+
+默认同时评SS及MS+Flip。原图480x640时SS每张1次，MS+Flip每张12次网络前向（低尺度pad、原尺度、放大尺度四窗各翻转）。单文件也支持原作者{'model','optimizer','epoch','iteration'}格式；纯state_dict与module.前缀同样严格加载，不使用strict=False。
+
+输出official_eval_summary.json和official_eval_summary.csv，以及source_summary.txt。CSV每个权重×模式一行，Overall/Day/Night mIoU与各类IoU分列；JSON另存完整混淆矩阵、参数/BN未变核验、每种模式独立best_on_test。最高分是test扫描选出，不能改称val选模后盲测。中断后同命令加--resume，只复用同身份已完成权重/模式。--limit N为预览，明确标记且不产生正式最高权重结论。--color-order rgb仅供明确诊断覆盖，默认BGR。
+
+### 本机验收边界
+
+原seed42/Moddrop的12个真实train输入、GT及采样顺序与修改前逐元素一致；重复长度与11个保存轮次验证通过。60组OpenCV训练预处理与AST提取原TrainPre逐元素相同；6组SS/MS含矩形负起点的预测与原Evaluator逐像素相同（仅将CUDA传输适配CPU，未改vendor）。下载的真实官方检查点837键strict加载、缩小合成图上的真实CMX SS/MS前向及state不变通过。480x640合成数据的目录排序、两种模式、GT255、BGR、昼夜、JSON/CSV、独立选最高、resume端到端验证通过。原vendor的28份Python加旧config与eval的30文件合并指纹不变。临时文件清理，无真实test分数或GPU训练结果。
+
+
+### 步数证据补充（2026-12-05，重要更正）
+
+当前repeat1/BS8的99步只表示本地train784按源码floor+1的预算，不能认定是作者历史MFNet运行的实际步数。原论文明确500轮/BS8但未报告每轮步数；公开默认config是NYUD，不提供可直接读取的MFNet历史num_train_imgs。下载原数据train.txt实测1568行=784原图+784预翻转，公开loader没有自动过滤_flip；是否计入num_train_imgs取决于当时配置。
+
+本次直接检查下载权重MFNet_CMX+Segformer-B2_59.0.pth：epoch=500、iteration=65、810个参数的optimizer step均33000，与66步/轮×500一致。该文件未保存训练config，不能由此反推出batch_size或断定与论文BS8实验相同。之前不能把99或197直接叫作者的实证步数；当前训练命令仍使用用户确认的99步，本轮未修改配置。论文来源https://arxiv.org/html/2203.04838v5，代码见固定commit e251d860aebc2f583a6c4919877e6bebe7f1aff3 的config.py/train.py/dataloader文件。要精确重训该下载权重，仍需作者对应的MFNet配置/训练日志。

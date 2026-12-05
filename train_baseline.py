@@ -47,6 +47,12 @@ def configure_backends(config):
             "float32_matmul_precision": torch.get_float32_matmul_precision()}
 
 
+def official_checkpoint_due(epoch, config):
+    start=int(config.get("checkpoint_start_epoch",250));step=int(config.get("checkpoint_step",25))
+    if start<1 or step<1:raise ValueError("checkpoint start/step must be positive")
+    return (epoch>=start and epoch%step==0) or epoch==config["epochs"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
@@ -68,10 +74,14 @@ def main():
         cfg["precision"] = args.precision
     if args.workers is not None:
         cfg["workers_per_rank"] = args.workers
+    official=cfg.get("selection")=="official_periodic"
+    if official:
+        if (cfg.get("backbone"),cfg.get("decoder_embed_dim"),cfg["dataset"],cfg["classes"])!=("mit_b2",512,"mfnet",9):raise ValueError("official path is MFNet MiT-B2/MLP512 only")
+        official_checkpoint_due(cfg["epochs"],cfg)
     # 数据/权重错误也在初始化通信组之前发现，避免伴随无关NCCL清理警告。
     protocol = read_json(Path(__file__).parent / "protocols/robust_v1.json")
     if args.verify_data:
-        verify_files(args.data, meta, ["train"] + (["val"] if cfg["dataset"] == "mfnet" else []))
+        verify_files(args.data, meta, ["train"] + (["val"] if cfg["dataset"] == "mfnet" and not official else []))
     actual_sha = sha256(args.pretrained)
     if cfg.get("pretrained_sha256") and cfg["pretrained_sha256"] != actual_sha:
         raise ValueError("ImageNet 权重 SHA256 不符")
@@ -82,11 +92,11 @@ def main():
     seed = cfg["seed"]
     random.seed(seed)
     np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
+    torch.manual_seed(local if official and world>1 else seed)
+    torch.cuda.manual_seed_all(local if official and world>1 else seed)
     backends = configure_backends(cfg)
     dataset = TrainDataset(args.data, cfg, protocol)
-    sampler = EpochTaggedSampler(DistributedSampler(dataset, num_replicas=world, rank=rank, shuffle=False))
+    sampler = EpochTaggedSampler(DistributedSampler(dataset, num_replicas=world, rank=rank, shuffle=official))
     loader_settings = train_loader_options(cfg)
     loader_generator = torch.Generator().manual_seed(seed + rank)
     loader = DataLoader(dataset, batch_size=cfg["global_batch"] // world, sampler=sampler,
@@ -105,9 +115,13 @@ def main():
            "cuda": torch.version.cuda, "gpu": torch.cuda.get_device_name(local),
            "backends": backends, "train_loader": loader_settings,
            "normalization": "SyncBatchNorm" if world > 1 else "BatchNorm2d",
-           "evaluation": "float32 tensors; TF32 follows recorded backend flags; native-resolution single scale; no flip",
-           "augmentation": "random flip, random scale with Pillow bilinear, random crop, normalized zero padding",
-           "note": "controlled baseline; upstream network unchanged; not a bit-exact reproduction of published training"}
+           "evaluation": "disabled during official-periodic training; evaluate separately on test" if official else "float32 tensors; TF32 follows recorded backend flags; native-resolution single scale; no flip",
+           "augmentation": "upstream OpenCV BGR/linear resize, random flip/crop, centered normalized-zero and GT255 padding; stateless worker RNG" if official else "random flip, random scale with Pillow bilinear, random crop, normalized zero padding",
+           "official_periodic":official,
+           "torch_model_seed":local if official and world>1 else seed,
+           "input_color_order":"BGR upstream cv2 flag" if official else "RGB Pillow",
+           "lr_timing":"after optimizer step" if official else "before optimizer step",
+           "note": "Public-source-compatible MFNet adaptation; see config upstream_alignment limitations; test selection reported separately" if official else "controlled baseline; upstream network unchanged; not a bit-exact reproduction of published training"}
     out = Path(args.output)
     # 仅 rank0 检查，再广播；否则快 rank 先写 run.json 会使慢 rank 误认为目录已被使用。
     problem = ["输出已有 run.json，请换目录或显式 --resume" if rank == 0 and
@@ -138,8 +152,9 @@ def main():
         dist.barrier()
     wrapped = DistributedDataParallel(model, device_ids=[local], find_unused_parameters=False) if world > 1 else model
     # rank-specific dropout RNG; augmentation uses independent, stateless sample seeds.
-    torch.manual_seed(seed + rank)
-    torch.cuda.manual_seed(seed + rank)
+    if not official:
+        torch.manual_seed(seed + rank)
+        torch.cuda.manual_seed(seed + rank)
     if resume_rng:
         torch.set_rng_state(resume_rng["torch"])
         torch.cuda.set_rng_state(resume_rng["cuda"])
@@ -150,6 +165,7 @@ def main():
     for epoch in range(start_epoch, end_epoch):
         dataset.set_epoch(epoch)
         sampler.set_epoch(epoch)
+        if official:sampler.sampler.set_epoch(epoch+1)
         wrapped.train()
         torch.cuda.reset_peak_memory_stats()
         if world > 1:
@@ -160,8 +176,8 @@ def main():
         for step, (a, b, gt) in enumerate(loader):
             current = epoch * dataset.steps + step
             lr = cfg["lr"] * (current / max(1, warmup) if current < warmup else (1 - current / total_steps) ** cfg["lr_power"])
-            for group in optimizer.param_groups:
-                group["lr"] = lr
+            if not official:
+                for group in optimizer.param_groups:group["lr"] = lr
             a, b, gt = a.to(device, non_blocking=True), b.to(device, non_blocking=True), gt.to(device, non_blocking=True)
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast("cuda", dtype=torch.float16, enabled=amp):
@@ -175,6 +191,8 @@ def main():
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()
+            if official:
+                for group in optimizer.param_groups:group["lr"] = lr
             skipped = scaler.get_scale() < old_scale
             skipped_updates += int(skipped)
             update_count += int(not skipped)
@@ -193,7 +211,7 @@ def main():
                "max_rank_peak_reserved_GiB": reserved, "rank0_mean_loss": loss_sum / len(loader),
                "updates": update_count, "skipped_amp_updates": skipped_updates}
         is_best = False
-        should_val = cfg["dataset"] == "mfnet" and ((args.benchmark_epochs and epoch + 1 == end_epoch) or
+        should_val = not official and cfg["dataset"] == "mfnet" and ((args.benchmark_epochs and epoch + 1 == end_epoch) or
                      (not args.benchmark_epochs and ((epoch + 1) % cfg["eval_every"] == 0 or epoch + 1 == end_epoch)))
         if should_val:
             vt = time.perf_counter()
@@ -208,7 +226,7 @@ def main():
             with open(out / "epochs.jsonl", "a", encoding="utf-8") as f:
                 f.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
             print(json.dumps(row, ensure_ascii=False), flush=True)
-        save_now = epoch + 1 == end_epoch or (epoch + 1) % cfg["eval_every"] == 0 or is_best
+        save_now = epoch + 1 == end_epoch or (epoch + 1) % cfg["eval_every"] == 0 or is_best or (official and official_checkpoint_due(epoch+1,cfg))
         if save_now:
             states = [None] * world
             if world > 1:
@@ -220,6 +238,8 @@ def main():
                          "epoch": epoch + 1, "updates": update_count, "best_val": best, "run": run,
                          "rng_per_rank": states}
                 atomic_save(out / "last.pth", state)
+                if official and not args.benchmark_epochs and official_checkpoint_due(epoch+1,cfg):
+                    atomic_save(out/f"epoch_{epoch+1}.pth",{"model":model.state_dict(),"epoch":epoch+1,"run":run})
                 if is_best and not args.benchmark_epochs:
                     atomic_save(out / "best.pth", {"model": model.state_dict(), "epoch": epoch + 1, "run": run, "val_mIoU9": best})
             if world > 1:

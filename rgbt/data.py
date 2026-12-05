@@ -70,14 +70,21 @@ class TrainDataset:
         self.meta = manifest(root)
         self.names = self.meta["splits"]["train"]
         self.epoch = 0
-        self.steps = len(self.names) // config["global_batch"] + 1
+        self.repeat = config.get("train_repeat", 1)
+        if not isinstance(self.repeat,int) or self.repeat<1:raise ValueError("train_repeat must be a positive integer")
+        self.official = config.get("selection") == "official_periodic"
+        self.steps = len(self.names) * self.repeat // config["global_batch"] + 1
         self.set_epoch(0)
 
     def set_epoch(self, epoch):
         self.epoch = epoch
         rng = np.random.default_rng(self.config["seed"] + epoch)
         length = self.steps * self.config["global_batch"]
-        self.order = np.concatenate([rng.permutation(len(self.names)) for _ in range(length // len(self.names) + 1)])[:length]
+        if self.official:
+            # Full repeated list plus random tail, as upstream _construct_new_file_names.
+            self.order=np.concatenate([np.tile(np.arange(len(self.names)),length//len(self.names)),rng.permutation(len(self.names))[:length%len(self.names)]])
+        else:
+            self.order = np.concatenate([rng.permutation(len(self.names)) for _ in range(length // len(self.names) + 1)])[:length]
 
     def __len__(self):
         return len(self.order)
@@ -88,6 +95,11 @@ class TrainDataset:
             if self.epoch != epoch:
                 self.set_epoch(epoch)
         item = self.names[int(self.order[index])]
+        if self.official:
+            from .cmx_official import load_official_pair, train_preprocess
+            rgb,thermal,gt=load_official_pair(self.root,item)
+            seed=sample_seed(self.protocol,self.meta["dataset"],item,f"official/{self.config['seed']}/{self.epoch}/{index}",0)
+            return train_preprocess(rgb,thermal,gt,self.config,self.protocol,seed)
         rgb, thermal, gt = load_pair(self.root, item)
         rng = np.random.default_rng(sample_seed(self.protocol, self.meta["dataset"], item,
                                                 f"train/{self.config['seed']}/{self.epoch}/{index}", 0))

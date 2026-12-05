@@ -610,3 +610,51 @@ FFM：5受损条件×3关闭方案共15项，14项降分；唯一正差是缺RGB
 B1_moddrop配置不同，完整input-plan SHA理应不同于B1_rob；相同的是样本顺序、几何种子以及保留的缺失事件。不得将两种配方的完整计划SHA不同误报为配对失败。
 
 本机验收完成：2048组原B1增强输出与Git原实现逐元素一致，覆盖Clean/缺失/低光/噪声/模糊/眩光/遮挡；其中408组缺失在B1_moddrop中保持相同事件、方向与输入，其余全部回到Clean。18组真实train样本跨epoch核对顺序、几何、GT与归一化置零，均通过，未读取真实val/test。检查点保存验证最佳epoch不被末轮覆盖、500轮重命名、测速不生成正式检查点以及原配置best.pth/last.pth兼容。原CMX加载ImageNet严格覆盖，B1包装为原对象，新增参数0，初始state SHA=49187f1486259963beda29a808349c83f6f9762cca64cfba737e3a12c284b4f5。best_clean_val与last_ep500两种文件通过eval_b1.py完整18项CPU合成preview流程、严格加载及参数/BN更新0审计，临时数据与检查点已清理；这些是实现验收，不能当正式指标。本次仅新增1个配置，修改增强/训练入口及两份中文文档，不新增永久测试、缓存、依赖或压缩包。正式服务器训练与两次真实val18仍待执行。
+
+
+## 2026-12-05：新增原版CMX公开源码兼容分支，保留旧控制协议
+
+用户最新目标是复现原版CMX，Gemini清单仅作参考，实际以论文和公开源码为依据。不修改vendor/cmx、原configs/mfnet_b2_seed42.json、eval_robust.py。新增configs/mfnet_b2_official.json、rgbt/cmx_official.py、eval_cmx_official.py；仅扩展train_baseline.py/rgbt/data.py的official_periodic分支并在requirements-server.txt补OpenCV依赖；README补全三组服务器命令与文件同步清单。没有新增永久测试或压缩包。
+
+核实事实：原论文MFNet BS8/500ep/480x640，AdamW6e-5/.01、poly.9/warmup10、ImageNetMiTB2/MLP512；公开默认config实为NYUD，不提供完整可原封照搬的MFNet配置。repeat2是用户指定而非论文明确记载；按上游floor+1，784*2/8+1=197步（非Gemini196），共98500更新预算。采用2卡，论文写4卡。DDP实际torch seed按源码是local_rank0/1，尽管config seed=12345；LR在step后更新。保留原BN/SyncBN、架构与参数分组，FP32/无AMP、benchmark开、deterministic关、TF32显式关。可复现的epoch尾部8样本与每样本增强RNG，是对源码每次getitem随机尾部/worker随机轨迹的适配，并非历史逐位复现。
+
+官方兼容数据路径复现cv2 imread flag导致的BGR、灰度热像复制3通道、标签0..8不减1、OpenCV resize、float64归一化后FP32、居中padding与原crop边界。训练不读取val/test图片，不选best；250..500每25轮保存epoch_{ep}.pth共11份并保留last.pth，测速不存正式epoch权重。旧分支默认采样/增强/选模行为保留。
+
+官方风格评测最初静态阅读误以为是正常矩形滑窗；实际CPU逐项对照发现公开源码高宽索引交换，1.25尺度会出现负起点。已纠正新适配器为逐字逻辑兼容，明确记录该公开缺陷，未修改vendor。SS不触发；MS是config注释备选而非默认，不保证提分或等于论文MFNet表使用的口径。采用exp(原logits+逆翻转logits)、滑窗不除覆盖数、OpenCV score resize、尺度求和，原图MS12次前向。零并集类按官方nanmean，和旧固定9类分母并不混报。
+
+本机验收：旧seed42/Moddrop两个配置各2epoch×3图像的12组train结果逐元素相同、旧steps和顺序不变；60组预处理与AST原TrainPre完全一致，6组预测与AST原Evaluator逐像素一致（CPU传输适配、保留高宽交换）；官方下载权重epoch500全部837keys strict匹配并完成缩小合成图真实CMX SS/MS前向，state不变。480x640临时合成评测覆盖目录排序、GT255、BGR/热像、昼夜、两模式/文件汇总/独立最高/resume；临时文件清理，不作为真实实验指标。protected30文件合并SHA仍c026ab0a9991613863a02fd26ee07dbed0a1ea1db859426fee33f961e27d5721。
+
+按experiment-bridge做独立GPT-6-Astra xhigh复核：初次静态复核也遗漏矩形H/W交换，CPU结果发现后再复核修正分支与vendor一致；另修正run.json增强/评测文字，最终无遗留critical/major/minor。软件版本、epoch尾部采样及2卡/4卡差异均披露。官方权重文件名59.0不能当实测得分。真实test393 SS/MS和GPU500轮待用户服务器执行；本轮用户已明确授权这一独立复现分支访问MFNet test，禁止将本轮test扫描最高说成val选模盲测；没有读取FMB test或sealed_unseen，也没有开启PGPD其他臂。
+
+参考：原论文https://arxiv.org/html/2203.04838v5；原config/train/dataloader/Evaluator均来自https://github.com/huaaaliu/RGBX_Semantic_Segmentation，证据以本地只读vendor对照为准。
+
+
+## 2026-12-05：按用户最新确认取消官方分支的人为两遍重复
+
+用户明确“没要求重复那就不重复”。将configs/mfnet_b2_official.json的train_repeat从2改为1，取消此前初始方案的197步/98500预算，当前以99步/轮、500轮49500次计划更新为准。仍按源码floor(784/8)+1构造792个采样位置，784张原图一遍加8个随机尾部采样；在线随机翻转不变，不恢复预生成_flip文件。README当前运行说明同步修订。仅修改配置和两份中文文档，无训练/评测代码改动，不改变BS8、FP32、学习率等其余设置。
+
+
+## 2026-12-05：重新核实步数，区分论文、默认代码与下载权重实物
+
+本轮只核对，不修改任何配置或训练代码。当前repeat1/BS8的99步是本机train784按源码公式的推算，不能等同于作者MFNet历史运行的已证实设置。此前“论文没写重复，所以99就与作者实验完全对齐”的推断不成立：论文未写重复，不排除其实际训练清单包含预生成flip。
+
+证据1：CMX arXiv2203.04838v5 IV-A/IV-B和Appendix A确认MFNet原始1569图、约50%训练、随机翻转/缩放、MiTB2全局BS8和500轮，未明确每轮99/197、总更新数或训练时是否保留flip条目。来源https://arxiv.org/html/2203.04838v5。
+
+证据2：本地vendor固定commit e251d860aebc2f583a6c4919877e6bebe7f1aff3与对应公开config一致，niters_per_epoch=num_train_imgs//batch_size+1；默认配置是NYUDepthv2、num_train_imgs795，不是MFNet专用配置。get_train_loader将dataset长度设为batch_size*niters_per_epoch；RGBXDataset读取train_source的全部非空行，没有过滤_flip。故99成立的前提是num_train_imgs784/BS8；197成立的前提是num_train_imgs1568/BS8，公式本身不能证明作者在MFNet上用了哪一个。
+
+证据3：重新读取F:/down/ir_seg_dataset-20261130T014327Z-1-001/ir_seg_dataset/train.txt：1568行且全部唯一，其中原图784、_flip784，去掉_flip后与原图集合逐项对应。它们是784独立图像加翻转副本，不是1568独立场景，也不自动等价于作者配置中的num_train_imgs。
+
+证据4：直接以weights_only=True读取本地下载的F:/down/CMXPTH/MFNet_CMX+Segformer-B2_59.0.pth，不推理、不读取图像：epoch500、iteration65；optimizer中810个参数的step全部33000。train.py保存的是零基idx，因此该末轮有66次迭代；33000=66*500，两项吻合。这份下载权重支持66步/轮运行，而非99/197。它没有保存config，因此不能据此断言训练batch_size是12，也不能将这份权重的运行设置无条件等同论文BS8实验。
+
+结论：当前配置99步是用户当前选择，不再称已经完全恢复作者训练预算；论文500轮不直接等于某个固定更新数，公开默认代码缺少MFNet专属历史设置，而下载模型实物还显示另一预算。要重现该下载权重训练过程需要配套MFNet配置或日志，不能凭步数反推并擅自改batch/划分。本轮不改repeat、batch、steps或启动新训练。99相对197计算量约减半仍是正确算术，但不证明复现口径一致。
+
+
+## 2026-12-05：B1_rob test393完整18项回传
+
+用户按eval_b1.py测试既有B1_rob最佳权重，声明FP32/原图/SS无翻转、归一化整路置零、固定9类分母。仅收到摘要，没有原始identity/混淆矩阵/逐类CSV，不声称本机独立核对权重与退化SHA或state审计。完整54项总体/昼夜数字与B0逐项差值归档reports/mfnet_b1_test_robustness_20261205.json。
+
+与此前同声明口径B0 test相比：Clean57.3708→58.3322（+0.9614pp）；RGB-only47.2019→53.4798（+6.2779）；Thermal-only44.2147→52.4622（+8.2475）；Missing_only_mean45.7083→52.9710（+7.2627）；15退化均值54.1568→56.7013（+2.5445）；含Clean三项均值49.5958→54.7581（+5.1623）。18项overall全部正；night18项正；day14/18正，Clean50.6882→50.5305（-0.1577），另glare1、thermal_noise1、patch_drop1小降。因此不是所有切片都涨。
+
+夜间Clean56.4554→58.9680（+2.5126），RGB-only39.8126→51.3807（+11.5681），Thermal-only43.3895→53.9424（+10.5529），thermal_noise3 43.7364→55.0561（+11.3197）。总体3级退化提升依次低光+3.9757、眩光+3.0234、模糊+3.8404、热噪声+5.7353、坏块+2.7736pp；热噪声3的白天增益仅+0.4151，明显夜间主导。
+
+支持的结论：B1强增强基线在该固定检查点/seed42下，相对B0的缺失与已知合成退化收益在test仍保留，Clean总体也提高。不能称多种子显著性、真实故障/未见退化泛化，或门控/解耦模块有效；B1本身无新增结构，B0/B1还存在几何RNG区别，不能把全部收益单独归因某一种增强。后续训练仍在val选模和调参，不根据本次test再挑epoch。Arm2应先与同配方Moddrop做val对照，再决定后续固定评测。

@@ -1,0 +1,48 @@
+{
+  "protocol": "cmx_mfnet_upstream_compatible_v1",
+  "dataset": "mfnet",
+  "classes": 9,
+  "backbone": "mit_b2",
+  "decoder_embed_dim": 512,
+  "seed": 12345,
+  "global_batch": 8,
+  "epochs": 500,
+  "lr": 6e-05,
+  "weight_decay": 0.01,
+  "lr_power": 0.9,
+  "warmup_epochs": 10,
+  "train_scales": [
+    0.5,
+    0.75,
+    1,
+    1.25,
+    1.5,
+    1.75
+  ],
+  "crop_size": [
+    480,
+    640
+  ],
+  "precision": "fp32",
+  "cudnn_benchmark": true,
+  "deterministic": false,
+  "allow_tf32": false,
+  "train_repeat": 1,
+  "selection": "official_periodic",
+  "checkpoint_start_epoch": 250,
+  "checkpoint_step": 25,
+  "eval_every": 25,
+  "workers_per_rank": 16,
+  "persistent_workers": false,
+  "prefetch_factor": 2,
+  "pretrained_sha256": "ced22617efb7bae3c34ad0a80f20a9b8afb4d27368cb0835a23456baa9d0e092",
+  "upstream_alignment": {
+    "steps": "floor(784/8)+1=99; 500 epochs -> 49500 planned updates",
+    "repeat_evidence": "one pass over original train784 per epoch; no intentional doubling or pre-flipped copies; upstream +1 adds 8 tail draws",
+    "pipeline": "OpenCV BGR read, linear resize, centered normalized-zero pad, GT255 pad",
+    "DDP_seed": "upstream uses local_rank for torch seed, despite config seed12345",
+    "lr_timing": "optimizer step then update next learning rate, including initial full-lr step",
+    "limitations": "modern PyTorch, two instead of paper four GPUs, reproducible per-sample worker RNG; not bit-identical historical training; upstream per-access random tail replaced with fixed reproducible epoch tail",
+    "eval_MS": "preserve upstream rectangular-window index swap, exp fusion and nanmean; source-compatible, not corrected-window TTA"
+  }
+}

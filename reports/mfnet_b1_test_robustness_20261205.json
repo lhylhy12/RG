@@ -1,0 +1,351 @@
+{
+  "source": "user-pasted source_summary; raw identity/matrices/per-class CSV not received",
+  "arm": "B1_rob",
+  "dataset": "mfnet",
+  "split": "test",
+  "samples": 393,
+  "seed_reported_by_run_context": 42,
+  "expected_checkpoint_from_command": "../outputs/mfnet_B1_seed42_v1/best.pth",
+  "metric": "mIoU9_percent",
+  "inference": {
+    "precision": "fp32",
+    "scales": [
+      1.0
+    ],
+    "horizontal_flip": false,
+    "resolution": "native",
+    "missing": "normalized input tensor zero",
+    "zero_union_policy": "IoU0; fixed9 denominator"
+  },
+  "conditions": [
+    {
+      "condition": "clean",
+      "severity": 0,
+      "overall": 58.3322,
+      "day": 50.5305,
+      "night": 58.968,
+      "B0": {
+        "overall": 57.3708,
+        "day": 50.6882,
+        "night": 56.4554
+      },
+      "gain_vs_B0_pp": {
+        "overall": 0.9614,
+        "day": -0.1577,
+        "night": 2.5126
+      }
+    },
+    {
+      "condition": "rgb_only",
+      "severity": 0,
+      "overall": 53.4798,
+      "day": 47.8456,
+      "night": 51.3807,
+      "B0": {
+        "overall": 47.2019,
+        "day": 46.8795,
+        "night": 39.8126
+      },
+      "gain_vs_B0_pp": {
+        "overall": 6.2779,
+        "day": 0.9661,
+        "night": 11.5681
+      }
+    },
+    {
+      "condition": "thermal_only",
+      "severity": 0,
+      "overall": 52.4622,
+      "day": 43.7676,
+      "night": 53.9424,
+      "B0": {
+        "overall": 44.2147,
+        "day": 36.7824,
+        "night": 43.3895
+      },
+      "gain_vs_B0_pp": {
+        "overall": 8.2475,
+        "day": 6.9852,
+        "night": 10.5529
+      }
+    },
+    {
+      "condition": "low_light",
+      "severity": 1,
+      "overall": 57.7496,
+      "day": 50.4041,
+      "night": 57.8449,
+      "B0": {
+        "overall": 56.0778,
+        "day": 50.1124,
+        "night": 54.5837
+      },
+      "gain_vs_B0_pp": {
+        "overall": 1.6718,
+        "day": 0.2917,
+        "night": 3.2612
+      }
+    },
+    {
+      "condition": "low_light",
+      "severity": 2,
+      "overall": 56.85,
+      "day": 49.6352,
+      "night": 56.8935,
+      "B0": {
+        "overall": 54.1934,
+        "day": 49.1445,
+        "night": 51.832
+      },
+      "gain_vs_B0_pp": {
+        "overall": 2.6566,
+        "day": 0.4907,
+        "night": 5.0615
+      }
+    },
+    {
+      "condition": "low_light",
+      "severity": 3,
+      "overall": 54.9564,
+      "day": 47.3901,
+      "night": 55.2836,
+      "B0": {
+        "overall": 50.9807,
+        "day": 45.1374,
+        "night": 48.8494
+      },
+      "gain_vs_B0_pp": {
+        "overall": 3.9757,
+        "day": 2.2527,
+        "night": 6.4342
+      }
+    },
+    {
+      "condition": "glare",
+      "severity": 1,
+      "overall": 58.1406,
+      "day": 50.332,
+      "night": 58.7696,
+      "B0": {
+        "overall": 56.9019,
+        "day": 50.4716,
+        "night": 55.7191
+      },
+      "gain_vs_B0_pp": {
+        "overall": 1.2387,
+        "day": -0.1396,
+        "night": 3.0505
+      }
+    },
+    {
+      "condition": "glare",
+      "severity": 2,
+      "overall": 57.7941,
+      "day": 49.7731,
+      "night": 58.7679,
+      "B0": {
+        "overall": 55.8085,
+        "day": 49.4631,
+        "night": 54.7366
+      },
+      "gain_vs_B0_pp": {
+        "overall": 1.9856,
+        "day": 0.31,
+        "night": 4.0313
+      }
+    },
+    {
+      "condition": "glare",
+      "severity": 3,
+      "overall": 57.4483,
+      "day": 49.2166,
+      "night": 58.6837,
+      "B0": {
+        "overall": 54.4249,
+        "day": 47.5955,
+        "night": 53.5183
+      },
+      "gain_vs_B0_pp": {
+        "overall": 3.0234,
+        "day": 1.6211,
+        "night": 5.1654
+      }
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 1,
+      "overall": 57.0908,
+      "day": 49.1421,
+      "night": 57.6814,
+      "B0": {
+        "overall": 55.863,
+        "day": 48.3068,
+        "night": 54.5542
+      },
+      "gain_vs_B0_pp": {
+        "overall": 1.2278,
+        "day": 0.8353,
+        "night": 3.1272
+      }
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 2,
+      "overall": 55.6756,
+      "day": 47.9068,
+      "night": 55.6865,
+      "B0": {
+        "overall": 53.6611,
+        "day": 46.4015,
+        "night": 52.3337
+      },
+      "gain_vs_B0_pp": {
+        "overall": 2.0145,
+        "day": 1.5053,
+        "night": 3.3528
+      }
+    },
+    {
+      "condition": "motion_blur",
+      "severity": 3,
+      "overall": 53.5525,
+      "day": 45.6034,
+      "night": 54.5433,
+      "B0": {
+        "overall": 49.7121,
+        "day": 40.957,
+        "night": 49.7864
+      },
+      "gain_vs_B0_pp": {
+        "overall": 3.8404,
+        "day": 4.6464,
+        "night": 4.7569
+      }
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 1,
+      "overall": 57.1322,
+      "day": 48.7987,
+      "night": 57.468,
+      "B0": {
+        "overall": 55.8827,
+        "day": 48.9193,
+        "night": 53.6327
+      },
+      "gain_vs_B0_pp": {
+        "overall": 1.2495,
+        "day": -0.1206,
+        "night": 3.8353
+      }
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 2,
+      "overall": 56.8902,
+      "day": 48.9048,
+      "night": 56.7066,
+      "B0": {
+        "overall": 53.181,
+        "day": 48.4721,
+        "night": 48.4767
+      },
+      "gain_vs_B0_pp": {
+        "overall": 3.7092,
+        "day": 0.4327,
+        "night": 8.2299
+      }
+    },
+    {
+      "condition": "thermal_noise",
+      "severity": 3,
+      "overall": 55.9642,
+      "day": 48.393,
+      "night": 55.0561,
+      "B0": {
+        "overall": 50.2289,
+        "day": 47.9779,
+        "night": 43.7364
+      },
+      "gain_vs_B0_pp": {
+        "overall": 5.7353,
+        "day": 0.4151,
+        "night": 11.3197
+      }
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 1,
+      "overall": 58.0493,
+      "day": 50.3009,
+      "night": 58.6265,
+      "B0": {
+        "overall": 56.7341,
+        "day": 50.514,
+        "night": 55.4485
+      },
+      "gain_vs_B0_pp": {
+        "overall": 1.3152,
+        "day": -0.2131,
+        "night": 3.178
+      }
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 2,
+      "overall": 57.0707,
+      "day": 50.3622,
+      "night": 56.8989,
+      "B0": {
+        "overall": 55.3211,
+        "day": 49.8276,
+        "night": 53.4534
+      },
+      "gain_vs_B0_pp": {
+        "overall": 1.7496,
+        "day": 0.5346,
+        "night": 3.4455
+      }
+    },
+    {
+      "condition": "patch_drop",
+      "severity": 3,
+      "overall": 56.1543,
+      "day": 49.3551,
+      "night": 55.6887,
+      "B0": {
+        "overall": 53.3807,
+        "day": 47.8897,
+        "night": 50.8019
+      },
+      "gain_vs_B0_pp": {
+        "overall": 2.7736,
+        "day": 1.4654,
+        "night": 4.8868
+      }
+    }
+  ],
+  "aggregates_fraction": {
+    "Avg-Missing_including_clean": 0.5475809342428614,
+    "Missing_only_mean": 0.5297102904935682,
+    "Degraded_mean_selected_conditions_levels": 0.5670125524602654
+  },
+  "aggregate_gains_vs_B0_pp": {
+    "Avg-Missing_including_clean": 5.162287031605067,
+    "Missing_only_mean": 7.262714426960715,
+    "Degraded_mean_selected_conditions_levels": 2.5444591994418064
+  },
+  "B0_reference_file": "mfnet_b0_test_robustness_20261202.json",
+  "positive_conditions_vs_B0": {
+    "overall": 18,
+    "day": 14,
+    "night": 18
+  },
+  "notes": [
+    "Single seed, descriptive comparison; no uncertainty/significance estimate.",
+    "Strong-augmentation baseline, not evidence of new fusion modules or isolated component causality.",
+    "Known synthetic stress families; not sealed unseen families or real sensor failures.",
+    "Different geometry RNG from B0 and unreceived raw run identities limit causal attribution.",
+    "Overall metrics are pooled-confusion IoU, not day/night mIoU averages."
+  ]
+}
