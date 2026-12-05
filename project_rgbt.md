@@ -610,3 +610,159 @@ FFM：5受损条件×3关闭方案共15项，14项降分；唯一正差是缺RGB
 B1_moddrop配置不同，完整input-plan SHA理应不同于B1_rob；相同的是样本顺序、几何种子以及保留的缺失事件。不得将两种配方的完整计划SHA不同误报为配对失败。
 
 本机验收完成：2048组原B1增强输出与Git原实现逐元素一致，覆盖Clean/缺失/低光/噪声/模糊/眩光/遮挡；其中408组缺失在B1_moddrop中保持相同事件、方向与输入，其余全部回到Clean。18组真实train样本跨epoch核对顺序、几何、GT与归一化置零，均通过，未读取真实val/test。检查点保存验证最佳epoch不被末轮覆盖、500轮重命名、测速不生成正式检查点以及原配置best.pth/last.pth兼容。原CMX加载ImageNet严格覆盖，B1包装为原对象，新增参数0，初始state SHA=49187f1486259963beda29a808349c83f6f9762cca64cfba737e3a12c284b4f5。best_clean_val与last_ep500两种文件通过eval_b1.py完整18项CPU合成preview流程、严格加载及参数/BN更新0审计，临时数据与检查点已清理；这些是实现验收，不能当正式指标。本次仅新增1个配置，修改增强/训练入口及两份中文文档，不新增永久测试、缓存、依赖或压缩包。正式服务器训练与两次真实val18仍待执行。
+
+
+## 2026-12-04：独立单模态经验参照与严格嵌套3折OOF（实现约定，结果待服务器）
+
+原版CMX/九层BN保持不动。新参照模型仅保留vendor CMX主路MiT-B2的patch_embed/block/norm与同款512维MLPDecoder，不含FRM/FFM/extra流；RGB/T各自独立训练且同seed42初始化。热红外仍按三通道输入与原ImageNet归一化。全量train784的两模型500轮、原AdamW/BS8/几何增强，允许官方val392每25轮选best；最终FP32/原分辨率/SS无翻转报告全部9类IoU。
+
+严格OOF模型另从ImageNet初始化，不复用全量参照训练权重。目标F_k既不训练也不温度拟合；其余完整块约85/15划inner_train/cal，OOF固定500轮末轮，不用inner_cal选epoch、不读外部val。inner_cal只用于全有效像素NLL温度拟合（含背景0，排除255），无类别权重/采样近似；正温度单标量，输出拟合边界/收敛状态及前后GT前景/背景top-label ECE（15等宽bin）。r缓存为每目标原图像素的softmax(z/T)[GT]，float32，255位置NaN，不保存增强后的坐标或缩略图。
+
+现有MFNet无场景/时间戳ID，train的D/N编号连续段各有376/324的大长段；默认把自然断号段再分为最多32帧的连续代理块，整块分折并兼顾昼夜/各类有效像素、惩罚跨折邻近切边。它不是已证明物理独立场景；计划保存自然段/人工边界/邻近跨折帧对及真实RGB/T重复风险。若有真实scene-map应优先按整个scene分组。分层仅用train标签计数，inner划分目标函数只使用F_-k块计数；从不使用val/test统计选折。没有伪造时间戳。
+
+教师审计在train原图，B0为强制主教师、B1_moddrop附对照，冻结BN与全state。事件=教师argmax等于GT且max概率>0.9且对应独立OOF参照r<0.1。主分母是总GT前景或各GT类别像素，同时附教师正确高置信子集分母、原始计数、昼夜/代理场景块分布；不以条件分母冒充总体比例。教师在train训练过，参照仅约444张inner_train，因此低r是经验参照困难事件，不是该模态不可能识别的理论证明；教师高置信也不是独立泛化证据。
+
+本机准备与合成验证；正式8个500轮训练（2全量+3折×2模态）及温度/缓存/教师审计由用户服务器执行。代码固定F:\RGBT\RGBT_CMX，服务器RG只放代码，数据/权重/outputs均为外层。无打包。
+
+实现已完成：新增train_standalone.py、rgbt/standalone.py、tools/make_mfnet_oof_split.py、tools/standalone_oof.py、configs/mfnet_standalone_seed42_v1.json及protocols/mfnet_nested_oof3_seed42_v1.json，更新README。实际分折30块，F0 target256/train443/cal85，F1 target264/train427/cal93，F2 target264/train435/cal85；cal比例16.10/17.88/16.35%，完整块约束下偏离15%，昼夜/9类均有覆盖但像素数不完全均衡。计划载荷SHA=26e22ee06d79c71e926dcce3b0df9ee8be9ea993bd8759b6f6c8c9da56e54584；13处跨外折相邻编号边界，完整风险清单在计划内，不宣称真场景独立。
+
+本机验收：原CMX主路332个ImageNet编码器键严格加载；最终参照25,777,353参数、无融合/extra模块、仅Decoder1层BN；真实模型全部可训练参数得到有限梯度。RGB/T的Clean图像/GT与B1配对几何在多个epoch/样本逐元素一致；三折完整块、清单覆盖、各层互斥核验通过。全有效像素NLL与直接CE在1e-10内一致（含背景/排除255），合成已知温度2的样本拟合为2.0299，ECE前景/背景分母及严格阈值事件分母正确。该数值仅为合成算法验收，不是实际数据校准结果。
+
+两轮完整临时合成CLI验收覆盖三折×双模态的r缓存、温度前后NLL/ECE、原图真实类别gather与r逐像素对齐、ignore255为NaN、同身份缓存复用、错误目标折/错误主教师拒绝、全量独立val九类指标、B0与Moddrop两个教师的冻结state SHA。test文件刻意缺失但流程完成，未读取真实val/test做OOF。本机没有正式训练8个模型，没有产出真实Standalone/OOF实验指标。临时夹具、权重、logits均清理，不新增永久测试文件。另用模拟子进程输出验证campaign精确发出2个全量+6个OOF训练命令、正确连接评测/校准/教师阶段，重复执行会跳过所有8个已完成训练；该调度验收不是GPU训练完成证据。
+
+服务器入口在README，使用外层数据/weights/outputs，默认两卡每卡4、总BS8。启动前先核验计划、ImageNet、两个教师身份；OOF不读取inner_cal作训练选模，固定epoch500。下一步由用户同步6个新增文件并在服务器运行；根source_summary合并两参照指标、6份温度/FG/BG ECE及事件统计。原CMX/BN/旧训练与退化协议没有修改，无新增依赖或压缩包。
+
+
+## 2026-12-04：修复服务器OOF计划SHA/manifest启动报错
+
+此异常出现在campaign读计划时，尚未启动任何训练。旧load_plan把计划自身SHA错误与完整manifest绑定不同合并为同一提示，不能据此断定实际原因。本地原计划载荷SHA及manifest绑定均通过；不能只把JSON内manifest_sha256改成服务器值来绕过。
+
+本次修改 `rgbt/standalone.py`（拆开错误并打印期望/实际SHA；增加train内容指纹）与 `tools/make_mfnet_oof_split.py`（新增严格的--rebind-from）。新增 `protocols/mfnet_nested_oof3_seed42_v1_verified.json` 作为带train内容证据的源计划，原冻结v1文件保持原样。新文件与旧计划的blocks/folds完全一致，不重新抽折。train指纹包含类别、标签映射、train顺序、每图尺寸及RGB/T/Label内容SHA，排除路径/告警/无关统计等非train内容；计划自身SHA错误、train内容不同或真实文件SHA不同均拒绝重新绑定。教师仍要求与服务器当前完整manifest一致，不降低教师检查。
+
+源验证计划payload SHA：c52bc3f251cff062e1f2b53e62b7a9500a11f642b720c1a5dba906b5c7e70695；train内容SHA：e174502cc5a42951ce12462c27f5cdc82732f986e609f4d02147444ef71c407a；折归属SHA：54dba5ff7a44ec8e2ad035167a1758868482ac1d5953604c74dce5c8cac53069。
+
+服务器同步上述两个.py和新验证计划后，只执行一次：
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG
+python tools/make_mfnet_oof_split.py \
+  --data ../datasets/MFNet \
+  --rebind-from protocols/mfnet_nested_oof3_seed42_v1_verified.json \
+  --output protocols/mfnet_nested_oof3_seed42_server_v1.json
+```
+
+它先验证全部784张train的RGB/T/Label实际文件，再另存绑定服务器manifest的计划；不改场景块、外折、inner_train或inner_cal，不覆盖旧计划。完成后原campaign仅把 `--split-plan` 改成 `protocols/mfnet_nested_oof3_seed42_server_v1.json`，GPU6,7及其他参数保持。若验证失败，把新输出的具体SHA/内容错误回传，不能删校验或手动重算伪装。若server计划已成功生成，后续直接使用该计划，不重复生成覆盖。
+
+绑定修复验收通过：原v1与新增verified计划的blocks/folds逐项相同；模拟仅非train元数据变化时，先明确拒绝旧绑定，再核验全部784张train的RGB/T/Label真实SHA并成功另存新绑定。篡改计划内容而未更新SHA、改变train图像哈希、manifest声称一致但实际图像内容不同，三者均拒绝。临时文件清理。本机未修改真实manifest、像素或原冻结计划；服务器实际是哪一类差异，仍以更新后具体报错/重绑定验证结果为准，不能从原合并错误直接下结论。
+
+
+## 2026-12-04：服务器train内容指纹不同，改用服务器数据生成新计划
+
+用户回传：本地train内容指纹e174502cc5a42951ce12462c27f5cdc82732f986e609f4d02147444ef71c407a，服务器eb195ce286b617e81b6904d3115360a07f645dc9876351e2452a01de0ad83cf4；源计划自身校验已通过，重新绑定因内容指纹不符被正确拒绝。指纹也包含样本顺序、类别/映射字符串、尺寸及PNG文件字节SHA，单凭差异不能认定解码像素或标签语义改变，具体字段仍未比对。
+
+本轮campaign停在训练前，无需强行迁移本地计划。正式数据以服务器已用于B0/B1训练的MFNet为准；现有生成器不带--rebind-from时，可在服务器重新读取train784的Label并按整块、同seed42/max-block32生成新的服务器计划，绑定服务器真实manifest。保留所有旧计划与原数据，不修改SHA，也不复用不同计划的模型/缓存。新计划折数/样本数以服务器打印结果为准，不冒充本地256/264/264已被复现。
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG
+python tools/make_mfnet_oof_split.py \
+  --data ../datasets/MFNet \
+  --seed 42 --max-block 32 \
+  --output protocols/mfnet_nested_oof3_seed42_server_v2.json
+```
+
+注意不传--rebind-from。生成完成后用新计划与新输出目录启动：
+
+```bash
+CUDA_VISIBLE_DEVICES=6,7 python -u tools/standalone_oof.py campaign \
+  --data ../datasets/MFNet \
+  --config configs/mfnet_standalone_seed42_v1.json \
+  --pretrained ../weights/mit_b2.pth \
+  --split-plan protocols/mfnet_nested_oof3_seed42_server_v2.json \
+  --b0-checkpoint ../outputs/mfnet_b2_2gpu_bs8_fast_seed42_v1/best.pth \
+  --moddrop-checkpoint ../outputs/mfnet_B1_moddrop_seed42_v1/best_clean_val.pth \
+  --nproc-per-node 2 --master-port 29513 \
+  --output ../outputs/mfnet_standalone_oof3_seed42_server_v2
+```
+
+生成器仍验证train784、标签SHA、完整块划分、三折覆盖/互斥和嵌套隔离；campaign仍要求两个教师的manifest与服务器数据一致。若教师数据身份也不符，必须继续定位，不能跳过。这一修正不要求重新准备数据或同步新增代码；只更新中文说明。服务器生成与真实训练待用户执行，本机不伪造对应服务器计划或结果。
+
+
+## 2026-12-05：独立单模态与嵌套OOF完整汇总回传
+
+用户粘贴合并source_summary，末尾COMPLETE。RGB全量参照最佳epoch225，FP32 val392 mIoU9=59.2598%；Thermal最佳epoch150=52.0727%。这些是best检查点轮次，campaign设计是全部500轮后才进入后续；本机未收到完整epoch历史，不独立声称核对了所有8个正式训练。原始server_v2计划、r缓存与state_audit尚未收到，不能用旧本地plan的统计冒充服务器实际分折。完整用户数字已保存reports/mfnet_standalone_oof3_findings_20261205.json。
+
+| 类别 | 独立RGB IoU(%) | 独立T IoU(%) |
+|---|---:|---:|
+| unlabeled | 97.4146 | 96.8734 |
+| car | 83.4978 | 78.3841 |
+| person | 57.8422 | 67.8221 |
+| bike | 71.6618 | 64.3555 |
+| curve | 34.7546 | 21.3116 |
+| car_stop | 36.3896 | 18.8132 |
+| guardrail | 46.0516 | 38.7682 |
+| color_cone | 58.2012 | 45.7236 |
+| bump | 47.5247 | 36.6028 |
+
+行人T比RGB高9.9799pp，其他8类RGB更高。独立单模态不是融合模型缺失输入测试。与历史Moddrop Clean相比，行人融合71.1563，比独立T高3.3342；护栏融合27.0639，低于独立RGB46.0516达18.9877pp。后者是值得查的类别表现差异，但两架构/配方不同（单模态纯Clean，Moddrop含20%整路缺失），不能直接归因FRM/FFM污染；B0同配方逐类结果仍需对照。
+
+六份T=1.902409–2.298610，全部inner_cal NLL下降32.85–44.48%；GT前景top-label ECE下降5.15–7.96pp，但校准后仍13.3547–30.5526%，GT背景ECE反升至0.7797–2.4384%。NLL和ECE目标不同，ECE升高本身不能判定实现错误；正标量温度不改变argmax/mIoU。特别是fold2 RGB inner_cal NLL仍0.180707、FG ECE30.5526%，是明显的折/类别/场景异质性线索。以上是用于拟合的inner_cal表现，真正目标折OOF ECE保存在calibration_metrics.csv，当前摘要未给，不称OOF概率已充分校准。
+
+B0主教师的前景事件率RGB14.343190%、T13.187144%；Moddrop为13.616500%、12.495514%。教师更换仅降0.726690/0.691630pp，说明现象不限B0，但无像素配对，不能认定两教师事件位置相同。主分母是全部19592392个GT前景像素；子集分母另列，不混用。
+
+极端类重点：B0护栏RGB90.454818%、T93.686506%；Moddrop89.482644%、92.699206%。由集合下界，B0至少84.1413%的全部GT护栏像素同时满足两参照低r事件，Moddrop至少82.1819%；这是由边际计数推导的保守下界，不是已读取r缓存得到的交集。说明不能把极高护栏比例解释成一路坏另一路补的单纯互补。它也可能含真实多模态协同，但当前教师是train内已训练模型，参照是较小inner_train的块外预测，还混有教师记忆、类别/场景覆盖与域偏移；无法区分。减速带RGB低r事件也达82.4086%，T41.6581%，需看场景集中度。
+
+当前支持的主张：有一定比例的“教师正确高置信、而指定独立OOF经验参照给GT低概率”的事件；不支持将之命名为该模态绝对不可学、可靠性真值或已证实的坏梯度传播。r<0.1在9类下意味着参照预测一定错误，但预测错误不证明输入无信息。
+
+下一步先读现成三个小文件：服务器实际protocols/mfnet_nested_oof3_seed42_server_v2.json、输出根calibration_metrics.csv、teacher_audit/event_rates.csv，定位OOF目标校准/类别覆盖/昼夜和块集中度，不再盲目重训。若要验证真实互补与融合损害，可在既有全量模型的val392做逐像素正确性四格（教师对/错×RGB/T对/错），同train784训练的数据预算更可比且避开当前train教师对OOF参照的混杂；只需推理，不需训练，也不沿用未经独立校准的r阈值作唯一判据。本次只记结果，不添加新训练/损失/门控模块。
+
+
+## 2026-12-05：补齐实际服务器计划与1440行场景分解，明确OOF泛化混杂
+
+服务器计划payload SHA=fb530ab9e545eb1a6b2d9eae3ae178b5f67a6ab1f934d482bcf00ca8de4ce991，本机重算通过；manifest=e961ebcd03f276c383d54155c8c63fbe8c842b6a463044c5aa79b9d63d9e742b。实际30个blocks与三折lists/histogram逐项等于原本地方案，指纹差异没有改变此次折归属，但不能因此反推PNG/像素差异已被定位。1440行事件统计在block/fold/daynight三个分解下的GT、教师正确高置信、事件计数逐项加总一致；R/T使用完全相同的教师正确高置信分母。全部数据补入既有findings JSON，不修改代码或计划。
+
+目标OOF前景ECE（%）：F0 RGB27.5848→22.3042，T23.5713→18.3529；F1 RGB20.2709→14.5324，T20.1085→13.8166；F2 RGB18.0199→10.7762，T17.5856→11.4833。六项均改善5.22–7.24pp，且温度均非边界。实际最难目标是F0，非F2；F2 RGB的inner_cal ECE30.55%不能当目标折ECE，目标反而10.78%。这支持温度在目标分布也改善top-label校准，但不能保证逐类p(GT)<0.1已成为传感器可靠性真值。背景ECE均升高，目标约0.73–2.12%。
+
+类别覆盖：护栏仅6个代理块有GT，每折inner_train仅3个有护栏的块、inner_cal1块、target2块；减速带仅7块，各折inner_train5/3/3块。行人则30块都有。块并非独立物体/场景，不能将其当独立样本数，但揭示了稀有类场景覆盖很少。
+
+最重贡献块b008=00250D–00280D，target F0，985472前景GT：它含203553护栏像素（全类56%左右）和322995减速带像素。B0/RGB事件分别191120、301447，占各类所有事件58.11%和53.05%；该块仅占全部前景约5%，贡献全部RGB前景事件20.70%。但护栏高率不只F0：三个目标折RGB事件率93.85/80.17/94.43%，T93.85/92.76/94.47%。因此不是一个坏折即可解释的现象。护栏夜间仅253 GT像素，不能据其夜间百分比评价稳健性。
+
+极端两类贡献分解：护栏+减速带只占全部前景GT的5.375%，贡献B0 RGB事件31.923%、T事件24.302%；仅作分解，原指标仍保留全部类别。其余前景类别事件率仍为RGB10.319%、T10.549%，所以整体分歧并未消失。
+
+利用已提供的教师正确高置信总数可加强交集下界：B0护栏C=344615，RGB/T事件328910/340661，至少324956像素同时低r，占全部护栏89.3674%；Moddrop相应下界88.3702%。这仍是集合下界，不是读取r缓存得到的真实交集。9类预测若正确，pGT至少1/9；所以rGT<0.1保证参照预测错误。仅用B0护栏事件即可推出合并OOF护栏recall上界RGB9.5452%、T6.3135%（非测量recall）。与全量参照val护栏IoU46.0516/38.7682不同，它们来自不同数据/训练规模/选模规则，不能横向称真实能力上限；这一巨大差异反而要求检查OOF模型的类内学习与跨块泛化。
+
+更清楚的条件性差异是行人：B0白天RGB/T事件率3.75/4.95%，夜间13.34/1.37%；Moddrop夜间12.26/1.12%。行人在所有30块均有GT，夜间1576029像素，证据比罕见护栏的全局“不可学”叙事扎实。仍是教师已正确高置信子集中的参照困难事件，不能仅凭T未落入低r就认定T预测正确。
+
+决策：r可保留为模型、训练集与场景条件下的OOF经验困难度，不能直接命名为模态内在可靠性/不可学真值。如果以后直接以r降权教师监督，会几乎排除护栏，可能固化稀有类失败，现证据不足以支持这种损失。下一步不重训：读取现有6个OOF模型，对各自inner_train与target输出逐类混淆矩阵/recall，区分“训练内也没学会”与“跨块掉分”；再用四个全量模型在外部val做正确性配对，验证实际单模态互补及融合得失。当前结果尚不能在上述机制中定因，不为了极端率重新划折。
+
+
+## 2026-12-05：实现六模型零训练核验，正式结果待服务器运行
+
+用户授权“做零训练核验”。新增独立 `tools/audit_oof_reference_fit.py`，不修改已训练谱系涉及的rgbt/standalone.py、train_standalone.py、tools/standalone_oof.py、tools/make_mfnet_oof_split.py，不增加训练配置或永久测试文件。
+
+直接加载六份现有epoch500权重，对各模型inner_train与target输出逐类IoU/Recall/Precision、TP/FN/FP、GT及预测像素数、包含该类GT的图像数与9×9混淆矩阵。只合并互斥target为RGB/T各自784张OOF结果，inner_train因跨模型有重叠不合并。共4178次原图前向。额外复用温度核对target的r缓存，检查历史事件数≤低r数≤参照FN；若历史事件CSV存在，核对overall与三fold逐类GT分母。只读train内实际角色对应输入，不读inner_cal/val/test图像；温度不重新拟合。每split比较完整state SHA与BN计数，参数/BN更新0，支持同身份resume。
+
+本地实际Standalone网络的CPU临时合成端到端预览通过：六检查点加载、指标、ignore255、无GT类Recall NA、r一致、全状态冻结、续跑复用与篡改r拒绝；四份旧源码SHA保持原值。临时数据清理，不写入真实实验成绩。服务器正式核验尚未执行。运行命令与五个输出文件已补README_运行说明.md。本次服务器只需同步新增audit脚本；主任务是分辨护栏/减速带训练内识别不足还是跨块掉分，不以核验前结果先行宣称原因。
+
+
+## 2026-12-05：零训练OOF核验回传，极端低r主要伴随跨块泛化失败
+
+收到正式source_summary（preview=False、COMPLETE、289.6秒）。摘要报告FP32原图SS无翻转、参数/BN更新0，以及全部target r与当前softmax(z/T)[GT]一致。未收到完整source_report/state_audit，不能声称本机独立逐字节核对服务器状态；代码正常完成的前提包含这些断言。原始摘要与54行逐类数据并入既有reports/mfnet_standalone_oof3_findings_20261205.json，不新增模型/配置。
+
+合并互斥target784：RGB mIoU9=48.2052%、护栏Recall1.6020%、减速带Recall5.9507%；T mIoU9=49.6132%、护栏Recall0.0231%、减速带Recall44.0164%。训练内护栏Recall RGB98.8907–99.2474%、T98.3711–99.0725%；训练内减速带RGB98.2218–99.0207%、T97.7252–98.3228%。F0 RGB护栏和减速带target Recall均0，F0 T护栏也0；并非模型在自身训练内完全不会识别这些类。
+
+由用户四位小数逐类IoU算术平均重建（近似）各模型train→target mIoU9：RGB F0 93.1727→46.0852、F1 92.6191→49.8914、F2 93.1574→48.4164；T F0 92.1474→46.3513、F1 91.3025→48.4556、F2 91.3395→53.0367。折不是独立随机种子，不把三折方差当多种子稳定性；重叠inner_train不合并。合并target行人Recall从四舍五入数据按GT加权近似RGB72.9690%、T82.4320%，显示T对行人的泛化优势，但不提供逐像素互补交集。
+
+判断：此前怀疑的训练内未充分识别在护栏/减速带上未得到支持，当前直接证据指向很大的训练—块外泛化差距。稀有类仅少数代理块提供覆盖是合理解释之一，但本次未分离样本量、场景/实例外观变化、500轮过拟合、代理分块及标注差异，不能定为单一根因。无真实场景ID，仍用连续代理块，不能称严格独立场景。温度不改变argmax，不能解决这种Recall崩落。
+
+决策：不将r直接当模态物理可靠性真值，不依此压低护栏监督，也不为了减小事件率重划折。训练内教师与块外参照差异混合了教师见过该样本、训练规模及泛化能力，当前不能定为错误知识蒸馏。下一步建议现有全量RGB/T/B0/Moddrop在val392做逐像素正确性配对，特别统计单模态正确而融合错误、两单模态错误但融合正确、昼夜及逐类计数，补足公平数据规模参照；用户未要求实施本轮不新增该脚本。完整混淆矩阵若回传，进一步确认护栏GT具体被预测为何类及是否伴随FP，不能只用Recall臆测背景吞噬。
+
+
+## 2026-12-05：实施全量val配对与Arm2 H0，暂停OOF驱动PGPD
+
+研究约定按用户最新指令：现有r仅作诊断；Arm4/5/6/7暂停。先全量Standalone RGB/T与Moddrop在val392作四格正确性配对，再只训练均匀B0 Logit KD（Arm2 H0）。不修改vendor；不接触MFNet/FMB测试图像标签与sealed_unseen协议。目标是先实测不含r的均匀教师监督能否改善缺失表现，不能预先声称有效；best按原Clean val选择，last500只作核对。
+
+新增文件只有rgbt/logit_kd.py、train_logit_kd.py、tools/evaluate_logit_kd.py，无新配置。复用原Moddrop JSON全部超参和80/10/10设计概率，输入数据顺序与缺失事件保持一致；教师用相同几何Clean输入，仅监督缺失样本有效GT0..8（排除255），KL teacher||student，tau2/lambda1。全局KD分母all_reduce，在DDP本地loss乘world_size；全局N0同步跳过，某rank无缺失仍图连接零值。CE刻意保持原rank-local mean，合成总梯度检查令CE有效数均衡，不能宣称旧CE在任意padding下全局归一化；BN/Dropout/AMP训练轨迹也非单/多卡逐位相同。这是执行层的明确边界，无新增模型模块或AuxHeads。
+
+本机CPU实际2进程Gloo对单卡合成batch最大梯度差3.469446951953614e-18（含一rank无缺失、全局N0、混合方向）；18个真实train样本覆盖三个epoch与三种输入，逐元素等于原Moddrop输入/标签，input-plan一致，预检保持RNG不变；ImageNet初始SHA49187f1486259963beda29a808349c83f6f9762cca64cfba737e3a12c284b4f5，与原值一致。实际CMX合成CE+KD反传有限、冻结教师全state不变且无梯度。临时真实网络检查点通过pair、3模型完整val18预览、resume、486条逐类对照及四格/ignore255/昼夜统计；这些只是实现测试，不是正式实验分数，也不代替服务器NCCL/AMP验证。测试临时文件清理，无永久测试脚本新增。
+
+按experiment-bridge要求完成独立GPT-6-Astra xhigh代码复核，核心数学和数据/评测路径无critical/major问题；修复其提出的自动评测时checkpoint state/局部变量仍持有GPU显存问题，最终复核无遗留项。启动时核对基线world_size、配置与shared_initial SHA；500轮后释放训练引用自动跑Moddrop best和Arm2 best/last500的val18，输出整体/昼夜/逐类并排表。运行命令与唯一需同步3文件已写README_运行说明.md。正式服务器配对/训练/结果仍待用户执行，不自动跑其他实验臂。

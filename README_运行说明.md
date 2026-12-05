@@ -741,3 +741,202 @@ CUDA_VISIBLE_DEVICES=0 python -u eval_b1.py \
 ```
 
 两次均为MFNet val392、FP32、原分辨率、单尺度无翻转，原 `protocols/robust_v1.json` 的18项（Clean+两缺失+五退化×三级）。各自输出中文 `source_summary.txt`、完整 `source_report.json`、`metrics.csv` 和模型只读审计；本机准备代码不等于服务器已训练/评测，实际结果待回传。
+
+
+## 独立单模态参照＋严格嵌套3折OOF（2026-12-04）
+
+同步新增的6个文件：`train_standalone.py`、`rgbt/standalone.py`、`tools/make_mfnet_oof_split.py`、`tools/standalone_oof.py`、`configs/mfnet_standalone_seed42_v1.json`、`protocols/mfnet_nested_oof3_seed42_v1.json`。原CMX、BN、训练入口与原评测协议不改；没有新增依赖、永久测试或打包文件。
+
+真实划分计划已在本机只用train784生成并冻结，无需服务器重新划分。30个连续编号代理块（自然断号段内最长32帧），SHA为 `26e22ee06d79c71e926dcce3b0df9ee8be9ea993bd8759b6f6c8c9da56e54584`（JSON载荷SHA）。
+
+| 外折 | target | inner_train | inner_cal | cal占外折补集 |
+|---|---:|---:|---:|---:|
+| F0 | 256 | 443 | 85 | 16.10% |
+| F1 | 264 | 427 | 93 | 17.88% |
+| F2 | 264 | 435 | 85 | 16.35% |
+
+完整块约束下不是精确85/15；各组均含昼夜与全部9类，但稀有类计数也非完全均衡。没有真实时间戳/GPS/scene ID，默认只称“连续编号代理块”；13处跨外折相邻编号边界及内层角色风险已列在JSON，无embargo，不宣称完全独立物理场景。若将来提供真实scene-map，可用生成器的`--scene-map`新建另一个计划；不得覆盖当前计划或与当前模型/缓存混用。
+
+单流架构复用vendor CMX主路MiT-B2和原MLPDecoder512；最终参数25,777,353，仅Decoder的1层BN，无FRM、FFM、extra流。两模态同seed42、同ImageNet权重、同几何随机数/优化器，热红外按原3通道归一化。全量模型train784训练500轮，val392每25轮选best_clean_val，最后用FP32/原分辨率/SS无翻转报告9类IoU；这是独立训练单模态，区别于将融合模型的一路置零。
+
+OOF模型始终重新从ImageNet初始化，只读inner_train；固定500轮末轮，不看target/inner_cal/外部val选epoch。每折RGB/T使用相同块划分。inner_cal仅用于正标量温度：所有有效像素（含背景0，排除255）的标准NLL，无类别加权/像素抽样。用FP64累积精确NLL/导数并优化逆温度，正温度搜索范围[1e-4,1e4]，边界及收敛状态记录；未收敛或NLL恶化拒绝生成缓存。ECE为15等宽bin的top-label ECE，按GT1..8/GT0分组，分别报温度前后inner_cal ECE及真正OOF目标ECE；inner_cal ECE不能称独立测试校准表现。
+
+r缓存：目标原图、无翻转/缩放、eval，float32 `softmax(z/T)[GT]`，ignore255处NaN。每图一个压缩npz，索引含图像ID、fold、shape、GT SHA、参照检查点SHA、温度SHA、训练/校准清单；同一train图每模态仅一份OOF预测。两模态裸概率约1.93GB，实际npz更小；每次温度拟合的临时九通道logits约1GB，完成后自动清理，不是永久额外缓存。
+
+下面一条命令顺序完成 **2个全量500轮＋6个OOF500轮**、FP32评测、温度/缓存及两个教师审计。卡0/1须空闲；总BS8、每卡4。启动前核对ImageNet/划分/教师身份，错误先停止。不要把本命令当成几分钟的零训练诊断。
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG
+conda activate rgbt-cmx
+
+CUDA_VISIBLE_DEVICES=0,1 python -u tools/standalone_oof.py campaign \
+  --data ../datasets/MFNet \
+  --config configs/mfnet_standalone_seed42_v1.json \
+  --pretrained ../weights/mit_b2.pth \
+  --split-plan protocols/mfnet_nested_oof3_seed42_v1.json \
+  --b0-checkpoint ../outputs/mfnet_b2_2gpu_bs8_fast_seed42_v1/best.pth \
+  --moddrop-checkpoint ../outputs/mfnet_B1_moddrop_seed42_v1/best_clean_val.pth \
+  --nproc-per-node 2 --master-port 29513 \
+  --output ../outputs/mfnet_standalone_oof3_seed42_v1
+```
+
+结果目录：
+
+- `models/full/{rgb,thermal}/best_clean_val.pth`：两份全量参照最佳权重；`last_ep500.pth`为正式末轮。
+- `standalone_val/{rgb,thermal}/source_summary.txt`：独立单模态FP32 val逐类IoU及mIoU9。
+- `models/fold{k}/{rgb,thermal}/last_ep500.pth`：OOF固定末轮权重；不生成基于inner_cal的best。
+- `oof/fold{k}/{rgb,thermal}/temperature.json`：NLL、温度、前后FG/BG ECE和身份。
+- 同目录 `image_id.npz`、`cache_index.json`：该目标折每像素r及谱系校验。
+- `calibration_metrics.csv`：六份温度/NLL、inner_cal与目标折前景/背景ECE。
+- `teacher_audit/source_summary.txt`、`event_rates.csv`、`source_report.json`：B0主教师＋Moddrop对照，前景/逐类、昼夜/外折/连续块统计。
+- 根目录 `source_summary.txt` 合并上述关键结果，`campaign_report.json`记录结果SHA。
+
+审计事件严格为：教师预测正确且maxprob>0.9且该模态OOF的p(GT)<0.1。主分母是全部GT前景/全部GT该类像素；另附“教师正确且高置信”子集分母与计数，不混淆口径。GT0单列背景，不混入前景。教师始终eval，原BN不校准，结束全state SHA一致。teacher在train上训练过而OOF参照仅约427–443张inner_train，这只是经验低概率事件，不证明模态信息论上不可识别。
+
+中断后运行同一条campaign命令：训练从周期性last.pth恢复；已完成的正式500轮和完整OOF缓存经过身份校验后复用，不重新训练。不要改代码/配置/计划/卡数后恢复。训练过程中不要把benchmark输出当正式模型。若只想先跑两个全量参照，可分别手动执行：
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1 torchrun --nproc_per_node=2 --master_port=29513 train_standalone.py \
+  --config configs/mfnet_standalone_seed42_v1.json --modality rgb \
+  --data ../datasets/MFNet --pretrained ../weights/mit_b2.pth \
+  --output ../outputs/mfnet_standalone_oof3_seed42_v1/models/full/rgb --verify-data
+```
+
+完成后将modality/output末尾的rgb同时换成thermal，执行第二组。之后再运行campaign会复用这两组已完成权重；手动与campaign保持相同卡数/配置。所有OOF阶段都在train784内部，不读取外部val/test图像。
+
+
+## 2026-12-04：修复服务器OOF计划SHA/manifest启动报错
+
+此异常出现在campaign读计划时，尚未启动任何训练。旧load_plan把计划自身SHA错误与完整manifest绑定不同合并为同一提示，不能据此断定实际原因。本地原计划载荷SHA及manifest绑定均通过；不能只把JSON内manifest_sha256改成服务器值来绕过。
+
+本次修改 `rgbt/standalone.py`（拆开错误并打印期望/实际SHA；增加train内容指纹）与 `tools/make_mfnet_oof_split.py`（新增严格的--rebind-from）。新增 `protocols/mfnet_nested_oof3_seed42_v1_verified.json` 作为带train内容证据的源计划，原冻结v1文件保持原样。新文件与旧计划的blocks/folds完全一致，不重新抽折。train指纹包含类别、标签映射、train顺序、每图尺寸及RGB/T/Label内容SHA，排除路径/告警/无关统计等非train内容；计划自身SHA错误、train内容不同或真实文件SHA不同均拒绝重新绑定。教师仍要求与服务器当前完整manifest一致，不降低教师检查。
+
+源验证计划payload SHA：c52bc3f251cff062e1f2b53e62b7a9500a11f642b720c1a5dba906b5c7e70695；train内容SHA：e174502cc5a42951ce12462c27f5cdc82732f986e609f4d02147444ef71c407a；折归属SHA：54dba5ff7a44ec8e2ad035167a1758868482ac1d5953604c74dce5c8cac53069。
+
+服务器同步上述两个.py和新验证计划后，只执行一次：
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG
+python tools/make_mfnet_oof_split.py \
+  --data ../datasets/MFNet \
+  --rebind-from protocols/mfnet_nested_oof3_seed42_v1_verified.json \
+  --output protocols/mfnet_nested_oof3_seed42_server_v1.json
+```
+
+它先验证全部784张train的RGB/T/Label实际文件，再另存绑定服务器manifest的计划；不改场景块、外折、inner_train或inner_cal，不覆盖旧计划。完成后原campaign仅把 `--split-plan` 改成 `protocols/mfnet_nested_oof3_seed42_server_v1.json`，GPU6,7及其他参数保持。若验证失败，把新输出的具体SHA/内容错误回传，不能删校验或手动重算伪装。若server计划已成功生成，后续直接使用该计划，不重复生成覆盖。
+
+
+## 2026-12-04：服务器train内容指纹不同，改用服务器数据生成新计划
+
+用户回传：本地train内容指纹e174502cc5a42951ce12462c27f5cdc82732f986e609f4d02147444ef71c407a，服务器eb195ce286b617e81b6904d3115360a07f645dc9876351e2452a01de0ad83cf4；源计划自身校验已通过，重新绑定因内容指纹不符被正确拒绝。指纹也包含样本顺序、类别/映射字符串、尺寸及PNG文件字节SHA，单凭差异不能认定解码像素或标签语义改变，具体字段仍未比对。
+
+本轮campaign停在训练前，无需强行迁移本地计划。正式数据以服务器已用于B0/B1训练的MFNet为准；现有生成器不带--rebind-from时，可在服务器重新读取train784的Label并按整块、同seed42/max-block32生成新的服务器计划，绑定服务器真实manifest。保留所有旧计划与原数据，不修改SHA，也不复用不同计划的模型/缓存。新计划折数/样本数以服务器打印结果为准，不冒充本地256/264/264已被复现。
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG
+python tools/make_mfnet_oof_split.py \
+  --data ../datasets/MFNet \
+  --seed 42 --max-block 32 \
+  --output protocols/mfnet_nested_oof3_seed42_server_v2.json
+```
+
+注意不传--rebind-from。生成完成后用新计划与新输出目录启动：
+
+```bash
+CUDA_VISIBLE_DEVICES=6,7 python -u tools/standalone_oof.py campaign \
+  --data ../datasets/MFNet \
+  --config configs/mfnet_standalone_seed42_v1.json \
+  --pretrained ../weights/mit_b2.pth \
+  --split-plan protocols/mfnet_nested_oof3_seed42_server_v2.json \
+  --b0-checkpoint ../outputs/mfnet_b2_2gpu_bs8_fast_seed42_v1/best.pth \
+  --moddrop-checkpoint ../outputs/mfnet_B1_moddrop_seed42_v1/best_clean_val.pth \
+  --nproc-per-node 2 --master-port 29513 \
+  --output ../outputs/mfnet_standalone_oof3_seed42_server_v2
+```
+
+生成器仍验证train784、标签SHA、完整块划分、三折覆盖/互斥和嵌套隔离；campaign仍要求两个教师的manifest与服务器数据一致。若教师数据身份也不符，必须继续定位，不能跳过。这一修正不要求重新准备数据或同步新增代码；只更新中文说明。服务器生成与真实训练待用户执行，本机不伪造对应服务器计划或结果。
+
+
+## 2026-12-05：现有六个OOF参照的零训练拟合/泛化核验
+
+本次新增 `tools/audit_oof_reference_fit.py`，只需将此文件同步到服务器RG/tools；现有四份训练/OOF源码不改动，以保持已训练检查点的代码SHA链。不新增配置、训练或缓存生成步骤。服务器计划与campaign目录使用此前实际完成的server_v2。
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG
+CUDA_VISIBLE_DEVICES=6 python -u tools/audit_oof_reference_fit.py \
+  --data ../datasets/MFNet \
+  --split-plan protocols/mfnet_nested_oof3_seed42_server_v2.json \
+  --campaign-root ../outputs/mfnet_standalone_oof3_seed42_server_v2 \
+  --output ../outputs/audit_mfnet_oof_reference_fit_seed42_v1
+```
+
+单张空闲GPU即可，卡号6可按空闲情况替换。读取六个fold×模态的 `last_ep500.pth` 与现成温度/r缓存，仅对各自inner_train和未见target原图前向。全模型eval、Dropout关闭、参数冻结、inference_mode、FP32、原分辨率、单尺度无翻转；不重新拟合温度，不做BN重校准，不读取inner_cal/外部val/test图像。按实际折规模共4178次单图前向。
+
+输出 `source_summary.txt`（中文逐类对照）、`source_report.json`（9×9矩阵及完整计数）、`per_class.csv`（6×9行训练内/目标折配对）、`model_summary.csv`（六模型mIoU）、`state_audit.json`（参数与BN状态）。target额外核对原r与当前softmax(z/T)[GT]，绝对误差阈值1e-5；T直接复用。输入、GT、检查点、索引及r文件SHA均校验。每个split完成后保存进度；同一命令末尾加 `--resume` 可复用已完成split，身份改变则拒绝续跑。
+
+IoU零并集记0，Recall无GT记NA；汇总OOF只合并三个互斥target混淆矩阵，不把重叠inner_train加总冒充独立数据。训练内高而target低提示当前模型泛化差距；两边都低提示训练内未充分识别，仍不证明模态本身不可学。检查点和r不匹配时直接报错，不能删除校验强行跑。
+
+本地验证使用临时CPU合成数据及实际Standalone网络，六模型预览CLI、ignore255、缺失类NA、r逐像素一致、全state/BN不变、resume及篡改r拒绝均通过；临时文件已清理。此验证不代表服务器正式数据结果，待回传source_summary。
+
+
+## 2026-12-05：暂停PGPD，先全量参照配对，再仅跑Arm2均匀Logit KD
+
+本轮只新增3个代码文件，服务器需要全部同步：
+
+- `rgbt/logit_kd.py`：配对Clean/缺失输入、全局缺失像素KD及合成DDP梯度核验。
+- `train_logit_kd.py`：独立Arm2入口，沿用原Moddrop训练与保存助手，结束后自动val18。
+- `tools/evaluate_logit_kd.py`：只允许MFNet val，提供pair/val18两个子命令。
+
+没有新配置。仍用已有 `configs/mfnet_b1_moddrop_seed42_2gpu_bs8_v1.json`。不修改vendor/cmx、历史训练/OOF四份源码，不删除既有r缓存；该缓存仅作诊断，PGPD Arm4/5/6/7不运行。不打开MFNet/FMB test图像或标签，不加载sealed_unseen协议。
+
+### 先做全量参照正确性配对
+
+```bash
+cd /home/data/disk3/lhy/RGBT/RG
+CUDA_VISIBLE_DEVICES=6 python -u tools/evaluate_logit_kd.py pair \
+  --data ../datasets/MFNet \
+  --campaign-root ../outputs/mfnet_standalone_oof3_seed42_server_v2 \
+  --moddrop-checkpoint ../outputs/mfnet_B1_moddrop_seed42_v1/best_clean_val.pth \
+  --output ../outputs/mfnet_full_reference_pair_val_seed42_v1
+```
+
+使用已完成campaign的全量RGB/T最佳检查点和Moddrop最佳检查点，FP32/原图/SS无翻转、全eval/冻结参数。输出 `source_summary.txt`、`pairing.csv`、`metrics.csv`、`source_report.json`、`state_audit.json`。四格都对/仅RGB对/仅T对/都错按overall、day、night与GT前景合计/9类分别统计；分母是对应GT像素，四格和为100%，不是IoU。昼夜按val文件名D/N，绝不用test分组列表推断。Moddrop三种输入的逐类IoU同时输出；pairing.csv另列每格中Moddrop正确像素数，便于计算单模态正确但融合出错的数量。三种Moddrop输入共用同一份模型权重。整体IoU由混淆矩阵合并计算，不是昼夜mIoU平均。
+
+### 再运行唯一训练臂Arm2 H0
+
+```bash
+CUDA_VISIBLE_DEVICES=6,7 torchrun --nproc_per_node=2 --master_port=29521 train_logit_kd.py \
+  --config configs/mfnet_b1_moddrop_seed42_2gpu_bs8_v1.json \
+  --data ../datasets/MFNet --pretrained ../weights/mit_b2.pth \
+  --teacher ../outputs/mfnet_b2_2gpu_bs8_fast_seed42_v1/best.pth \
+  --baseline-checkpoint ../outputs/mfnet_B1_moddrop_seed42_v1/best_clean_val.pth \
+  --output ../outputs/mfnet_Arm2_H0_logitKD_seed42_2gpu_v1 \
+  --verify-data
+```
+
+两张空闲卡，示例物理卡6/7，各卡BS4、全局BS8；与原Moddrop训练world_size必须一致。仍为seed42/500轮、AdamW6e-5、wd0.01、10轮warmup/poly0.9、原几何增强、BN/SyncBN、AMP、TF32/benchmark、常驻worker、每25轮Clean val选模，禁止AuxHeads与r。启动会读取Moddrop元数据严格核对配置，并核对新学生初始state SHA等于原Moddrop。新学生从同ImageNet预训练起步，不从Moddrop最佳权重续训。
+
+训练设计概率80% Clean/10% RGB-only/10% Thermal-only，保留原seed/epoch/sample_id的缺失事件和方向；每轮记录实际三类样本计数，不把有限样本数伪称精确80/10/10。教师使用同几何Clean两路输入；仅本卡有缺失的样本需教师前向，eval+no_grad，参数冻结，教师创建不消耗学生后续RNG。全局N=0时所有rank同步跳过教师/KD；本卡N=0但别卡N>0时仍保留图连接的零KD。
+
+KL方向teacher||student，tau=2、lambda=1，Omega只包含缺失样本GT0..8有效像素，含背景0、排除255。KD=`4 * world_size * 本卡KL像素总和 / 全局Omega像素数`，DDP平均梯度后等价全局均值。第1轮打印全局平均L_CE/L_KD与N；每轮写mean_CE/mean_KD。
+
+保留原B1_moddrop的CE：各卡有效像素均值后DDP平均，不偷偷改成全局像素均值。合成梯度检查让各卡CE有效数相同，刻意设置缺失数不均，验证有一rank没有缺失、全局N=0和混合缺失方向；精度容差明确记录。它验证损失/DDP归一化，不声称带任意padding的原CE、BN、Dropout、AMP单/双卡训练轨迹逐位一致。训练启动前会在实际进程组再次检查，失败立即停止。
+
+正式500轮保存 `best_clean_val.pth` 与 `last_ep500.pth`（训练中另有last.pth用于恢复）。训练局部CUDA引用释放后，自动在一张卡上用严格FP32跑3份权重：原Moddrop best、Arm2 best、Arm2 last500，各自val18且分昼夜。无需再手工逐份评测。输出位于训练目录 `val18_comparison/`：
+
+- `source_summary.txt`、`comparison.csv`：Clean、RGB-only、Thermal-only、Missing_only_mean、15项退化均值，三组权重并排及增益pp，含overall/day/night。
+- `metrics.csv`、`per_class_comparison.csv`：18条件×3分组的9类IoU及逐类并排增益。
+- `source_report.json`、`state_audit.json`：完整矩阵、评测进度和只读状态核验。
+
+若训练已完成、仅自动评测被中断，单独恢复评测（不重训）：
+
+```bash
+CUDA_VISIBLE_DEVICES=6 python -u tools/evaluate_logit_kd.py val18 \
+  --data ../datasets/MFNet \
+  --arm2-root ../outputs/mfnet_Arm2_H0_logitKD_seed42_2gpu_v1 \
+  --moddrop-checkpoint ../outputs/mfnet_B1_moddrop_seed42_v1/best_clean_val.pth \
+  --output ../outputs/mfnet_Arm2_H0_logitKD_seed42_2gpu_v1/val18_comparison \
+  --resume
+```
+
+本轮本机只验证实现，正式配对和Arm2训练未执行。CPU双进程Gloo实际测试最大梯度差3.47e-18；18个真实train样本覆盖三epoch/全部缺失方向，与原Moddrop输入/GT/计划逐元素一致；初始SHA仍49187f1486259963beda29a808349c83f6f9762cca64cfba737e3a12c284b4f5。实际CMX+ImageNet完成合成CE+KD前反向且教师state/梯度冻结；真实网络临时合成pair、三检查点val18、resume及486条逐类对照通过，未读取真实val/test。独立代码复核后修复自动评测前显存引用，最终复核无遗留问题。临时验证数据已清理，不新增永久测试/结果缓存/依赖。正式结果回来先汇报，不自动展开其他臂。
