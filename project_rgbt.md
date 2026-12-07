@@ -658,3 +658,17 @@ B1_moddrop配置不同，完整input-plan SHA理应不同于B1_rob；相同的�
 夜间Clean56.4554→58.9680（+2.5126），RGB-only39.8126→51.3807（+11.5681），Thermal-only43.3895→53.9424（+10.5529），thermal_noise3 43.7364→55.0561（+11.3197）。总体3级退化提升依次低光+3.9757、眩光+3.0234、模糊+3.8404、热噪声+5.7353、坏块+2.7736pp；热噪声3的白天增益仅+0.4151，明显夜间主导。
 
 支持的结论：B1强增强基线在该固定检查点/seed42下，相对B0的缺失与已知合成退化收益在test仍保留，Clean总体也提高。不能称多种子显著性、真实故障/未见退化泛化，或门控/解耦模块有效；B1本身无新增结构，B0/B1还存在几何RNG区别，不能把全部收益单独归因某一种增强。后续训练仍在val选模和调参，不根据本次test再挑epoch。Arm2应先与同配方Moddrop做val对照，再决定后续固定评测。
+
+## 2026-12-07：main新增RGF-CMX（独立编码器、共享单流头、区域门控融合）
+
+用户已把BSR实现保存至另一分支，明确回到main实现Gemini提出的另一方案，要求400轮、可开启TF32、尽量提速，不处理环境、不加繁重验证。本轮确认main起始工作区干净，未合并BSR分支。
+
+新增`rgbt/rgf_cmx.py`：保留原MiT-B2两路独立编码器，删除FRM/FFM避免死参数；四尺度R/T各自Conv1×1→GN16→GELU投影到256。共享原MLP256的D_sep、GN16；每尺度3×3区域softmax门控+零初始化Conv1×1拼接残差；独立原MLP512的D_fuse、GN32。模型无BN/SyncBN，全参训练，参数51,592,602。保留指定空间std守卫，缺失时只执行存活编码器、其投影和D_sep；两路都常量时报错。零残差初值是门控加权和，不能据此承诺Clean准确率不降。
+
+P-Clean每路编码器每batch只跑一次。共享单流头把R/T沿batch合并调用一次，GN不混合样本统计；相同GT/ignore255下2B的单个CE等价0.5CE_R+0.5CE_T，再加CE_F。新增配置`configs/mfnet_rgf_pclean_400.json`：400轮、batch8、99步/轮共39600步、seed12345、AdamW6e-5、WD0.01、warmup10/poly0.9、新base的BGR/OpenCV几何增强、FP32/TF32开启、每rank4worker且persistent_workers开启。没有实现B1增强，其缺失mask/DDP全局归一化留待明确下一阶段。
+
+复用main的`rgbt/model.py`工厂和`train_baseline.py`训练入口，只有新model配置选择RGF，旧配置默认CMX。保留旧训练/恢复/保存路径，仅为RGF接每25轮和末轮val三条件选模，按overall两缺失mIoU均值选best；测速不额外跑val。新增`rgbt/rgf_eval.py`复用两路独立特征得到Clean/RGB/T三路预测，减少验证重复编码；指标沿用上游nanmean零并集排除。`tools/eval_rgf_missing.py`固定best跑val/test，精度按checkpoint的TF32设置，不按test选权重。
+
+必要的本机CPU前向/反传检查通过：同一真实ImageNet权重RGB/T各332项，共664项完整严格加载；零残差、无BN、三路[2,9,64,96]输出、损失等价、normalized-zero/raw-black路由及缺失跳过另一编码器和融合头均通过，所有可训练参数都有梯度。仅做这些必要检查，没有新增测试文件、逐轮参数hash或审计流程。未安装/修改环境，未连接服务器、未启动训练。CUDA/DDP速度与显存待三轮测速，不用参数量推断其必然比冻结BSR-T1更快。此方案是ImageNet全参联合训练，和冻结BSR-T1的初始化/优化范围/融合损失不同，不能声称完全同协议；TF32也应明确标注。
+
+同步文件和完整命令见`README_RGF.md`，正式输出约定`../outputs/rgf_cmx_pclean_fp32_tf32_seed12345_400ep_v1`。

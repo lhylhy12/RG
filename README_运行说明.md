@@ -839,3 +839,7 @@ CUDA_VISIBLE_DEVICES=6 python -u eval_cmx_official.py \
 当前repeat1/BS8的99步只表示本地train784按源码floor+1的预算，不能认定是作者历史MFNet运行的实际步数。原论文明确500轮/BS8但未报告每轮步数；公开默认config是NYUD，不提供可直接读取的MFNet历史num_train_imgs。下载原数据train.txt实测1568行=784原图+784预翻转，公开loader没有自动过滤_flip；是否计入num_train_imgs取决于当时配置。
 
 本次直接检查下载权重MFNet_CMX+Segformer-B2_59.0.pth：epoch=500、iteration=65、810个参数的optimizer step均33000，与66步/轮×500一致。该文件未保存训练config，不能由此反推出batch_size或断定与论文BS8实验相同。之前不能把99或197直接叫作者的实证步数；当前训练命令仍使用用户确认的99步，本轮未修改配置。论文来源https://arxiv.org/html/2203.04838v5，代码见固定commit e251d860aebc2f583a6c4919877e6bebe7f1aff3 的config.py/train.py/dataloader文件。要精确重训该下载权重，仍需作者对应的MFNet配置/训练日志。
+
+## RGF-CMX：共享单流头与区域门控融合（2026-12-07）
+
+用户回到main后新增此方案，BSR保留在另一分支。新模型严格独立双MiT-B2、四尺度256维专属投影、共享GN单流MLP256头、区域门控及零初始化残差、独立GN融合MLP512头。P-Clean、400轮、FP32/TF32开启，沿用现有训练入口，配置为`configs/mfnet_rgf_pclean_400.json`。测速、正式训练及val/test命令见[README_RGF.md](README_RGF.md)。无需新建或修改环境；本轮仅完成本地实现，没有启动服务器任务。

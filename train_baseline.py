@@ -1,4 +1,4 @@
-"""torchrun 入口：原 CMX B2 架构，独立可恢复训练；训练期间不访问 test 图像。"""
+"""torchrun 入口：CMX B2 / RGF-CMX，独立可恢复训练；训练期间不访问 test 图像。"""
 import argparse
 import json
 import os
@@ -75,13 +75,17 @@ def main():
     if args.workers is not None:
         cfg["workers_per_rank"] = args.workers
     official=cfg.get("selection")=="official_periodic"
+    rgf = cfg.get("model", "cmx") == "rgf_cmx"
+    if rgf:
+        if not official or any(k in cfg for k in ["strong_augment", "missing_augment"]):
+            raise ValueError("RGF currently implements P-Clean with the new-base geometry only")
     if official:
         if (cfg.get("backbone"),cfg.get("decoder_embed_dim"),cfg["dataset"],cfg["classes"])!=("mit_b2",512,"mfnet",9):raise ValueError("official path is MFNet MiT-B2/MLP512 only")
         official_checkpoint_due(cfg["epochs"],cfg)
     # 数据/权重错误也在初始化通信组之前发现，避免伴随无关NCCL清理警告。
     protocol = read_json(Path(__file__).parent / "protocols/robust_v1.json")
     if args.verify_data:
-        verify_files(args.data, meta, ["train"] + (["val"] if cfg["dataset"] == "mfnet" and not official else []))
+        verify_files(args.data, meta, ["train"] + (["val"] if cfg["dataset"] == "mfnet" and (not official or rgf) else []))
     actual_sha = sha256(args.pretrained)
     if cfg.get("pretrained_sha256") and cfg["pretrained_sha256"] != actual_sha:
         raise ValueError("ImageNet 权重 SHA256 不符")
@@ -92,8 +96,9 @@ def main():
     seed = cfg["seed"]
     random.seed(seed)
     np.random.seed(seed)
-    torch.manual_seed(local if official and world>1 else seed)
-    torch.cuda.manual_seed_all(local if official and world>1 else seed)
+    model_seed = seed if rgf else local if official and world>1 else seed
+    torch.manual_seed(model_seed)
+    torch.cuda.manual_seed_all(model_seed)
     backends = configure_backends(cfg)
     dataset = TrainDataset(args.data, cfg, protocol)
     sampler = EpochTaggedSampler(DistributedSampler(dataset, num_replicas=world, rank=rank, shuffle=official))
@@ -101,7 +106,7 @@ def main():
     loader_generator = torch.Generator().manual_seed(seed + rank)
     loader = DataLoader(dataset, batch_size=cfg["global_batch"] // world, sampler=sampler,
                         generator=loader_generator, **loader_settings)
-    model = build_model(cfg["classes"], sync_bn=world > 1)
+    model = build_model(cfg["classes"], sync_bn=world > 1, kind=cfg.get("model", "cmx"))
     init_report = load_imagenet(model, args.pretrained)
     model.to(device)
     optimizer = torch.optim.AdamW(parameter_groups(model, cfg["weight_decay"]), lr=cfg["lr"], betas=(0.9, 0.999))
@@ -118,10 +123,16 @@ def main():
            "evaluation": "disabled during official-periodic training; evaluate separately on test" if official else "float32 tensors; TF32 follows recorded backend flags; native-resolution single scale; no flip",
            "augmentation": "upstream OpenCV BGR/linear resize, random flip/crop, centered normalized-zero and GT255 padding; stateless worker RNG" if official else "random flip, random scale with Pillow bilinear, random crop, normalized zero padding",
            "official_periodic":official,
-           "torch_model_seed":local if official and world>1 else seed,
+           "torch_model_seed":model_seed,
            "input_color_order":"BGR upstream cv2 flag" if official else "RGB Pillow",
            "lr_timing":"after optimizer step" if official else "before optimizer step",
            "note": "Public-source-compatible MFNet adaptation; see config upstream_alignment limitations; test selection reported separately" if official else "controlled baseline; upstream network unchanged; not a bit-exact reproduction of published training"}
+    if rgf:
+        run.update(model="rgf_cmx", normalization="GN heads/projections; encoder LayerNorm; no BN/SyncBN",
+                   evaluation="BGR native SS/no flip; val overall two-missing mean selects best; no test access; TF32 follows recorded flags",
+                   checkpoint_selection="val_missing_only_mean", official_periodic=False,
+                   loss="CE_F + 0.5 CE_R + 0.5 CE_T; P-Clean only",
+                   note="New joint-training model from ImageNet; independent encoders without FRM/FFM; not frozen BSR-T1 or original CMX")
     out = Path(args.output)
     # 仅 rank0 检查，再广播；否则快 rank 先写 run.json 会使慢 rank 误认为目录已被使用。
     problem = ["输出已有 run.json，请换目录或显式 --resume" if rank == 0 and
@@ -150,9 +161,10 @@ def main():
         print(json.dumps({k:run[k] for k in ["world_size", "per_gpu_batch", "steps_per_epoch", "planned_updates", "benchmark_only", "backends", "train_loader"]}), flush=True)
     if world > 1:
         dist.barrier()
-    wrapped = DistributedDataParallel(model, device_ids=[local], find_unused_parameters=False) if world > 1 else model
+    wrapped = DistributedDataParallel(model, device_ids=[local], find_unused_parameters=False,
+                                      broadcast_buffers=not rgf) if world > 1 else model
     # rank-specific dropout RNG; augmentation uses independent, stateless sample seeds.
-    if not official:
+    if not official or rgf:
         torch.manual_seed(seed + rank)
         torch.cuda.manual_seed(seed + rank)
     if resume_rng:
@@ -211,14 +223,21 @@ def main():
                "max_rank_peak_reserved_GiB": reserved, "rank0_mean_loss": loss_sum / len(loader),
                "updates": update_count, "skipped_amp_updates": skipped_updates}
         is_best = False
-        should_val = not official and cfg["dataset"] == "mfnet" and ((args.benchmark_epochs and epoch + 1 == end_epoch) or
-                     (not args.benchmark_epochs and ((epoch + 1) % cfg["eval_every"] == 0 or epoch + 1 == end_epoch)))
+        should_val = (rgf and not args.benchmark_epochs and
+                      ((epoch + 1) % cfg["eval_every"] == 0 or epoch + 1 == end_epoch)) or (
+                     not official and cfg["dataset"] == "mfnet" and ((args.benchmark_epochs and epoch + 1 == end_epoch) or
+                     (not args.benchmark_epochs and ((epoch + 1) % cfg["eval_every"] == 0 or epoch + 1 == end_epoch))))
         if should_val:
             vt = time.perf_counter()
-            hist = validate(model, args.data, meta, protocol, "val", device, rank, world)
+            if rgf:
+                from rgbt.rgf_eval import evaluate
+                row["validation"] = evaluate(model, args.data, meta, protocol, "val", device, rank, world)
+                metric = row["validation"]["missing_only_mean"]["overall"]
+            else:
+                hist = validate(model, args.data, meta, protocol, "val", device, rank, world)
+                row["validation"] = all_scores(hist, "mfnet")
+                metric = row["validation"]["mIoU9"]["mIoU"]
             row["validation_seconds"] = time.perf_counter() - vt
-            row["validation"] = all_scores(hist, "mfnet")
-            metric = row["validation"]["mIoU9"]["mIoU"]
             is_best = metric > best
             best = max(best, metric)
         timings.append(row)
@@ -241,7 +260,9 @@ def main():
                 if official and not args.benchmark_epochs and official_checkpoint_due(epoch+1,cfg):
                     atomic_save(out/f"epoch_{epoch+1}.pth",{"model":model.state_dict(),"epoch":epoch+1,"run":run})
                 if is_best and not args.benchmark_epochs:
-                    atomic_save(out / "best.pth", {"model": model.state_dict(), "epoch": epoch + 1, "run": run, "val_mIoU9": best})
+                    metric_name = "val_missing_only_mean" if rgf else "val_mIoU9"
+                    atomic_save(out / "best.pth", {"model": model.state_dict(), "epoch": epoch + 1,
+                                "run": run, metric_name: best})
             if world > 1:
                 dist.barrier()
     if rank == 0:

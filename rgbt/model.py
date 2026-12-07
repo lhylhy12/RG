@@ -23,7 +23,12 @@ def state_dict_from_checkpoint(path):
     return {k.removeprefix("module."): v for k, v in raw.items()}
 
 
-def build_model(classes, sync_bn=False):
+def build_model(classes, sync_bn=False, kind="cmx"):
+    if kind == "rgf_cmx":
+        from .rgf_cmx import RGF_CMX
+        return RGF_CMX(classes)
+    if kind != "cmx":
+        raise ValueError(f"Unknown model: {kind}")
     sys.path.insert(0, str(PROJECT / "vendor" / "cmx"))
     from models.builder import EncoderDecoder
     norm = nn.SyncBatchNorm if sync_bn else nn.BatchNorm2d
