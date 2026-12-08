@@ -18,6 +18,13 @@ def event_state(kind, target):
     return RGB_DEGRADED if target == 'rgb' else THERMAL_DEGRADED
 
 
+def set_b1_epoch(dataset, sampler, epoch):
+    dataset.set_epoch(epoch)
+    sampler.set_epoch(epoch)
+    # Keep worker tags on the actual epoch; only the permutation uses epoch+1.
+    sampler.sampler.set_epoch(epoch + 1)
+
+
 class SampleB1Dataset(OfficialStrongTrainDataset):
     def __getitem__(self, index):
         arrays = super().__getitem__(index)

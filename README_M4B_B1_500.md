@@ -56,12 +56,12 @@ reads test images. Smoke checkpoints are explicitly labeled and cannot be
 used for full test evaluation.
 
 ```bash
-cd /home/data/disk3/lhy/RGBT/M4B_B1_20261208_v1
+cd /home/data/disk3/lhy/RGBT/M4B_B1_20261208_v2
 /home/useradmin/anaconda3/envs/rgbt-cmx/bin/python -B tools/run_b1_job.py \
   --config "$PWD/configs/mfnet_m4b_b1_full_500.json" \
   --data /home/data/disk3/lhy/RGBT/datasets/MFNet \
   --pretrained /home/data/disk3/lhy/RGBT/weights/mit_b2.pth \
-  --output /home/data/disk3/lhy/RGBT/outputs/m4b_b1_full_fp32_tf32_seed12345_500ep_v1 \
+  --output /home/data/disk3/lhy/RGBT/outputs/m4b_b1_full_fp32_tf32_seed12345_500ep_v2 \
   --gpus 0,1
 ```
 
@@ -79,3 +79,8 @@ nonempty upstream attention outputs/gradients after empty-shape support.
 `tools/check_b1_ddp.py` exercises real two-GPU changing routes, locally empty
 fusion, globally all-missing steps, all-ignore labels, synchronized BN state,
 finite gradients and equivalence of explicit inference routes.
+
+The persistent-worker test also checks that actual sample states equal the
+main-process augmentation plan across changing epochs. Formal training asserts
+this equality after every full epoch. Worker tags use the dataset epoch while
+the upstream sampler permutation independently uses epoch+1.

@@ -9,6 +9,10 @@ from torch import nn
 from rgbt.b1_models import SparseB1Mixin, empty_safe_attention
 from rgbt.b1_objective import per_sample_ce, task_weights
 from rgbt.model import PROJECT
+from rgbt.common import read_json
+from rgbt.b1_sample_data import SampleB1Dataset, set_b1_epoch
+from rgbt.data import EpochTaggedSampler
+from tests.test_data_workers import SyntheticDataFixture, PROTOCOL
 
 
 class ToyFFM(nn.Module):
@@ -128,6 +132,28 @@ class SampleLossTests(unittest.TestCase):
             torch.testing.assert_close(a.grad, b.grad, rtol=0, atol=0)
         empty = patched(torch.empty(0, 9, 8), torch.empty(0, 9, 8))
         self.assertEqual(empty[0].shape, (0, 9, 8))
+
+
+class WorkerPlanTests(SyntheticDataFixture, unittest.TestCase):
+    def test_persistent_workers_execute_the_recorded_epoch_plan(self):
+        from torch.utils.data import DataLoader, DistributedSampler
+        self.cfg.update(selection='official_periodic',
+                        strong_augment=read_json(PROJECT / 'configs/mfnet_m4b_b1_full_500.json')['strong_augment'])
+        dataset = SampleB1Dataset(self.root, self.cfg, PROTOCOL)
+        sampler = EpochTaggedSampler(DistributedSampler(dataset, num_replicas=1, rank=0, shuffle=True))
+        loader = DataLoader(dataset, batch_size=4, sampler=sampler, num_workers=2,
+                            persistent_workers=True, multiprocessing_context='spawn')
+        try:
+            for epoch in (0, 1, 0):
+                set_b1_epoch(dataset, sampler, epoch)
+                self.assertEqual(sampler.epoch, epoch)
+                self.assertEqual(sampler.sampler.epoch, epoch + 1)
+                expected = dataset.input_plan(epoch + 1)['counts']
+                states = torch.cat([batch[3] for batch in loader])
+                self.assertEqual(torch.bincount(states, minlength=5).tolist(), expected)
+        finally:
+            if loader._iterator is not None:
+                loader._iterator._shutdown_workers()
 
 
 if __name__ == '__main__':

@@ -14,7 +14,7 @@ from torch.utils.data import DataLoader, DistributedSampler
 
 from rgbt.b1_models import build_b1_model
 from rgbt.b1_objective import STATE_NAMES, TASK_WEIGHTS
-from rgbt.b1_sample_data import SampleB1Dataset
+from rgbt.b1_sample_data import SampleB1Dataset, set_b1_epoch
 from rgbt.common import digest, read_json, sha256, write_json
 from rgbt.data import EpochTaggedSampler, train_loader_options, verify_files
 from rgbt.launch import validate_startup
@@ -159,8 +159,7 @@ def main():
     end = min(cfg['epochs'], args.stop_after_epoch or cfg['epochs'])
     total, warmup = cfg['epochs'] * steps, cfg['warmup_epochs'] * steps
     for epoch in range(epoch0, end):
-        dataset.set_epoch(epoch)
-        sampler.set_epoch(epoch + 1)
+        set_b1_epoch(dataset, sampler, epoch)
         plan = dataset.input_plan(epoch + 1)
         wrapped.train()
         torch.cuda.reset_peak_memory_stats()
@@ -201,6 +200,8 @@ def main():
             dist.all_reduce(perf, op=dist.ReduceOp.MAX)
             dist.all_reduce(mean_loss)
             dist.all_reduce(events)
+        if not args.max_steps_per_epoch and events.tolist() != plan['counts']:
+            raise RuntimeError('Worker B1 states do not match the main-process input plan')
         row = {'epoch': epoch + 1, 'updates': updates, 'mean_loss': mean_loss.item() / world,
                'seconds': perf[0].item(), 'seconds_per_step': perf[0].item() / steps,
                'max_rank_peak_allocated_GiB': perf[1].item(),
