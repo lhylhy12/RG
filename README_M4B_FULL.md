@@ -1,5 +1,7 @@
 # M4-B：全量 MFNet，P-Clean，300轮
 
+独立单模200轮 + 三臂及CE续训100轮的新阶段见 [README_M4B_STAGED.md](README_M4B_STAGED.md)。本页保留端到端300轮工程基线。
+
 在本地 `RGF-CMX` 分支新增 `configs/mfnet_m4b_full_pclean_300.json`，使用此前已跑通的 M4-B 纯 CE 实现。网络与原三分之一数据纯 CE 实验一致，训练预算改为300轮，数据参数改为完整整理数据集。本次仅准备本地文件，服务器训练由用户执行。
 
 ## 配置与数据
