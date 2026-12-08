@@ -672,3 +672,43 @@ P-Clean每路编码器每batch只跑一次。共享单流头把R/T沿batch合并
 必要的本机CPU前向/反传检查通过：同一真实ImageNet权重RGB/T各332项，共664项完整严格加载；零残差、无BN、三路[2,9,64,96]输出、损失等价、normalized-zero/raw-black路由及缺失跳过另一编码器和融合头均通过，所有可训练参数都有梯度。仅做这些必要检查，没有新增测试文件、逐轮参数hash或审计流程。未安装/修改环境，未连接服务器、未启动训练。CUDA/DDP速度与显存待三轮测速，不用参数量推断其必然比冻结BSR-T1更快。此方案是ImageNet全参联合训练，和冻结BSR-T1的初始化/优化范围/融合损失不同，不能声称完全同协议；TF32也应明确标注。
 
 同步文件和完整命令见`README_RGF.md`，正式输出约定`../outputs/rgf_cmx_pclean_fp32_tf32_seed12345_400ep_v1`。
+
+## 2026-12-07：RGF-CMX分支加入B1增强（无蒸馏）
+
+用户已保存RGF至分支并要求在其上加入B1。本轮确认当前分支`RGF-CMX`、起始HEAD9cb9711且工作区干净；只从99c5e26读取原`b1_official.py`及完整B1配方，不切换/合并BSR分支。新增`configs/mfnet_rgf_b1_400.json`和原增强适配，配置只改变protocol/purpose并新增strong_augment，保留400轮、FP32/TF32、seed12345、batch8、99步/轮、几何、优化器及worker设置。
+
+B1复用原无状态seed/epoch/sample_id随机流，边际期望50%Clean、各10%RGB-only/T-only、15%global、15%local；几何仍是RGF现有BGR/OpenCV，强增强在未padding的原始crop上操作，健康流保留原归一化数值、GT不变，Missing在归一化后整路0。新增RGF数据子类只附加R/T availability，不靠std推断训练缺失，不加入教师/蒸馏。
+
+模型新增可用性损失路径，不增加模型参数或改变推理：只编码可用模态，每路最多一次；共享单流头合并有效R/T样本一次前向，分别统计两路CE分子/分母；融合头只处理both-present（Clean/Degraded）。损失CE_F+0.5CE_R+0.5CE_T按各头全局有效GT像素归一化，DDP本rank乘world_size；局部/全局空头贡献0。B1允许某rank整批缺同一路，仅其DDP开启find_unused_parameters=True；P-Clean原损失路径保留。原模型/旧P-Clean推理权重键兼容，但旧run断点恢复仍须满足现有代码身份检查，应沿用启动时版本。
+
+必要CPU检查通过：8组预处理与HEAD版本逐元素一致；256个合成B1样本核对GT、健康流、置零和可用性，覆盖clean/两种missing/global/local；真实RGF反传及局部全T-only空RGB/融合头通过。模拟两rank不等有效像素和局部空头，其梯度与全局batch参考一致（不等于真实CUDA/DDP验收）。未新增测试文件、逐轮参数hash或审计流程，未安装环境、未同步或启动/停止服务器任务。
+
+新增运行说明`README_RGF_B1.md`。建议同一ImageNet起点独立训练，不恢复P-Clean或测速权重；正式输出`../outputs/rgf_cmx_b1_fp32_tf32_seed12345_400ep_v1`。val/test继续使用现有`tools/eval_rgf_missing.py`，每25轮val按两缺失均值选best，test不选模。当前未得到RGF+B1的耗时或精度。
+
+## 2026-12-07：M4-B / BSR-T2 / 同次前向NCKD方案讨论（未实现）
+
+按research-review核对现有代码与服务器既有JSON，未改架构、未启动/停止训练、未修改环境或服务器文件。RGF P-Clean同一best epoch225：val Clean/R/T/缺失均值60.8910/59.7090/48.9441/54.3265，test57.2379/53.7406/50.5875/52.1640。CMX+B1原始报告逐行checkpoint和run.json已核实，epoch500 val61.2901/57.8183/52.9825/55.4004，test58.3251/53.8462/52.3933/53.1198；此前仅按命令顺序推定身份，现有实际来源。两者轮数、TF32、增强及选模不同，不作结构归因。只读证据摘录存reports/rgf_pclean_val_test_epoch225_verified_20261207.json、reports/cmx_b1_ep500_verified_20261207.json。
+
+RGB val→test下降集中在类别/场景：overall guardrail38.02→9.08；day bump60.94→0.04、color_cone77.46→32.03，day person/bike反而上升。不能仅归因于共享头。M4-B接线可行，但独立头不能保证精度保底，去Proj不消除MLP内投影；当前A无BN，原FFM+融合头有9个BN，单头默认BN再加2个。P-Clean三头已覆盖全部样本，RGF+B1单头期望覆盖90%，不是10%。同次前向NCKD在A已可做；零额外编码前向不等于训练零开销，GT-logit零直接梯度不保证无Person假阳性。
+
+建议共同1/3 train/val与统一400epoch、P-Clean、TF32、0.5/0.5先比较无KD的A/B；欲归因共享头再补只拆D_sep的控制，随后独立验证KD；保留独立单模态训练强对照。BSR-T2继承base500+T1400训练历史，需改train模式/冻结/融合损失，不能当作等预算FRM对照。完整分析与审阅记录见REVIEW_M4B.md；新鲜同族审阅same-family/provisional，不表示实验已验证。
+
+## 2026-12-07：RGF-CMX分支新增M4-B，三分之一数据实验
+
+用户确认先做M4-B，保留当前RGF-CMX分支，训练/验证/测试均使用已划分1/3子集。新增rgbt/m4b_cmx.py与configs/mfnet_m4b_third_pclean_400.json：独立MiT-B2原始四尺度特征，无FRM和外部Proj；独立MLP256 D_R/D_T各用GN16；原版四个FFM并行接两路金字塔，不回写编码器；独立MLP512融合头。融合侧共9层BN，双卡转SyncBN；单流头仍GN。每张P-Clean图一次双编码同时训练三路CE，权重1/0.5/0.5，不加B1或蒸馏。400轮、FP32/TF32开启、seed12345、globalBS8；复用原几何/优化器/调度/worker设置。
+
+服务器仅只读确认/home/data/disk3/lhy/RGBT/ir_seg_dataset_third_seed12345_v1根目录已有RGB/Thermal/Label/manifest.json，train261、val131、test131（test_day68/night63）。不修改原始数据或子集文件。按现有采样公式33步/轮，每轮264采样位置，共13200步。训练每25轮及末轮只评val131，按缺失均值选best，再固定该权重分别评val/test；训练不读test图像。
+
+复用train_baseline.py与rgbt/rgf_eval.py的三路评估，新增tools/eval_m4b_missing.py；原tools/eval_rgf_missing.py保留RGF默认入口，新增内部model_kind复用，严格校验权重类型。run记录数据路径/各split数量/初始化覆盖，评估保留昼夜、逐类IoU、混淆矩阵、JSON/CSV/文本。原RGF P-Clean/B1配置及未提交修改保留，vendor未改。命令与同步清单见README_M4B.md、README_运行说明.md。
+
+必要CPU核验通过：真实ImageNet两编码器各332项、共664项完整加载；57,602,459参数；三头形状/加权CE/全参数有限梯度；融合9层BN每步各更新一次；独立头无参数共享；normalized-zero/raw-black以及混合batch缺失路由跳过死编码器和融合；BN/SyncBN权重严格兼容。少量真实val/test原图走通随机初始化模型的三路评估与指标序列化，仅作基础设施检查，不是实验结果；命令入口可加载。未添加测试文件或逐轮审计，未修改虚拟环境，未同步代码、未启动/停止服务器训练；CUDA/DDP耗时和显存待三轮实测。
+
+## 2026-12-07：M4-B追加同次前向NCKD，保留纯CE对照
+
+用户要求当前M4-B加前面NCKD。在RGF-CMX分支新增rgbt/nckd.py及configs/mfnet_m4b_third_pclean_nckd_400.json，保留纯CE配置/输出。教师为同次train-mode融合logits detach，学生为R/T两单流，无第二次教师编码、无EMA、无TCKD/特征损失。有效GT255排除，教师T=1预测正确且置信度>0.5；选中像素物理剔除GT通道，以T=2算其余8类KL(teacher||student)*T²。GT0背景权重0.25，1..8前景4。两路蒸馏平均，分母为全局全部有效像素，不按选中数/权重和归一化；DDP本rank分子乘world_size，空选中rank贡献可微零且仍同步分母。
+
+完整loss=CE_F+0.5CE_R+0.5CE_T+alpha*(NCKD_R+NCKD_T)/2。因P-Clean无B1类型采样，采用固定总权重最大0.5，不机械套Missing/Degraded类别lambda。累计训练完成前20轮alpha0，第21～60轮线性增至0.5；其余400轮/TF32/seed/BS/33步/几何/优化器与纯CE完全相同，仍用三分之一train261/val131/test131，val缺失均值选best，同一best固定评val/test。NCKD仅增训练算子，参数数目/权重键/推理路径不变。修改工厂传配置、训练入口传累计进度；日志增跨rank平均的CE/NCKD/alpha/加权项及全局教师筛选比例，warmup未筛选时比例null。
+
+新配置三轮benchmark会明确强制alpha0.5，run记录benchmark_nckd_active=true，避免只测到正式训练前20轮零KD开销；这只是活跃路径测速，早期教师筛选量与后期不同，不能承诺准确后期倍率。正式训练使用正常warmup，不恢复测速或CE权重。新输出../outputs/m4b_cmx_third_pclean_nckd_fp32_tf32_seed12345_400ep_v1，完整同步、测速、训练、val/test见README_M4B_NCKD.md。启动命令改用--standalone自动分配端口，避免29545已占用。
+
+必要CPU检查：C−1类KL逐像素参考、GT-logit直接梯度精确零、直接教师/融合头KD梯度为空、ignore255与空mask/全ignore有限零；模拟DDP不等有效像素且某rank空筛选，平均梯度与全局参考一致（不称真实CUDA/DDP测试）。真实M4-B激活KD前反传有限，每编码器一次、9BN各一次更新；同seed初始化逐值相同，预训练664项加载，参数57,602,459不变，state_dict严格兼容且推理输出与CE版一致，alpha0时CE逐值相同。配置对照仅protocol/purpose/nckd字段不同；命令入口和语法通过。没有新增测试文件、环境变更、服务器同步或训练启动，真实耗时/显存/精度未测。

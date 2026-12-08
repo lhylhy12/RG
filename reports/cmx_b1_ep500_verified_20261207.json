@@ -1,0 +1,496 @@
+{
+  "val": {
+    "report": "/home/data/disk3/lhy/RGBT/outputs/eval_cmx_base_b1rob_ep500_val_missing_v1/missing_eval_summary.json",
+    "identity": {
+      "protocol": "cmx_missing_only_ss_v1",
+      "split": "val",
+      "manifest_sha256": "e961ebcd03f276c383d54155c8c63fbe8c842b6a463044c5aa79b9d63d9e742b",
+      "normalization": {
+        "protocol": "rgbt_robust_v1",
+        "seed": 42,
+        "mean": [
+          0.485,
+          0.456,
+          0.406
+        ],
+        "std": [
+          0.229,
+          0.224,
+          0.225
+        ],
+        "input_color_order": "RGB (explicit Pillow decoding; no implicit OpenCV channel swap)",
+        "missing": "zero normalized input tensor (not raw black pixel, not encoder feature)",
+        "conditions": {
+          "clean": {},
+          "rgb_only": {},
+          "thermal_only": {},
+          "low_light": {
+            "gamma": [
+              1.5,
+              2,
+              3
+            ],
+            "noise_sigma": [
+              0.01,
+              0.02,
+              0.04
+            ]
+          },
+          "glare": {
+            "radius_fraction": [
+              0.12,
+              0.2,
+              0.3
+            ],
+            "strength": [
+              0.7,
+              0.85,
+              1
+            ]
+          },
+          "motion_blur": {
+            "kernel_size": [
+              7,
+              15,
+              23
+            ]
+          },
+          "thermal_noise": {
+            "sigma": [
+              0.03,
+              0.07,
+              0.12
+            ]
+          },
+          "patch_drop": {
+            "area_fraction": [
+              0.05,
+              0.15,
+              0.3
+            ],
+            "raw_fill": 0
+          }
+        },
+        "severity_levels": [
+          1,
+          2,
+          3
+        ],
+        "evaluation": "single scale, no flip, native resolution; sum confusion across all images",
+        "zero_union_policy": "IoU=0 with fixed 9/15/14-class denominator; also report mean on classes present in GT",
+        "disclaimer": "Research-defined synthetic stress test; not real sensor-failure ground truth. No claim of official benchmark."
+      },
+      "checkpoints": {
+        "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_fp32_seed12345_v1/epoch_500.pth": "cb801b967e7155922f3e6909a9735c2ba66182bb2bf5626529183966990464e0",
+        "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_b1rob_fp32_seed12345_v1/epoch_500.pth": "8950604b98aa2f313b99152fd1dd069c013e21b24529a7940a921d1dd3d9d100"
+      },
+      "implementation_sha256": "d8514fb851eda585c549edfefe5af4d136656aa6f2f9bfd0354247206cc0ae85",
+      "limit": 0,
+      "precision": "fp32",
+      "TF32": false,
+      "color_order": "bgr",
+      "scales": [
+        1
+      ],
+      "flip": false,
+      "missing": "one entire normalized model input is exactly zero",
+      "conditions": [
+        "clean",
+        "rgb_only",
+        "thermal_only"
+      ],
+      "torch": "2.5.1+cu121",
+      "selection": "No automatic checkpoint selection; test must use a checkpoint fixed beforehand"
+    },
+    "overall_rows": [
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "clean",
+        "mIoU_percent": 61.233120269787335,
+        "IoU_0_percent": 97.78698959227972,
+        "IoU_1_percent": 87.16434755173901,
+        "IoU_2_percent": 71.80463712785188,
+        "IoU_3_percent": 73.19724977284397,
+        "IoU_4_percent": 36.15143171053051,
+        "IoU_5_percent": 40.9212488292448,
+        "IoU_6_percent": 33.42971910432454,
+        "IoU_7_percent": 59.04804430721769,
+        "IoU_8_percent": 51.594414432053824
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "rgb_only",
+        "mIoU_percent": 52.09534387394326,
+        "IoU_0_percent": 96.99178465036981,
+        "IoU_1_percent": 79.69891667530695,
+        "IoU_2_percent": 39.19929570989242,
+        "IoU_3_percent": 70.63293329944132,
+        "IoU_4_percent": 31.28228377407266,
+        "IoU_5_percent": 31.58340560272674,
+        "IoU_6_percent": 30.05060819838968,
+        "IoU_7_percent": 50.02302175490806,
+        "IoU_8_percent": 39.395845200381665
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "thermal_only",
+        "mIoU_percent": 38.00930681013514,
+        "IoU_0_percent": 95.71342535749847,
+        "IoU_1_percent": 65.05113895877386,
+        "IoU_2_percent": 65.91936450966801,
+        "IoU_3_percent": 33.41602112363418,
+        "IoU_4_percent": 22.394374069856,
+        "IoU_5_percent": 7.130057549317518,
+        "IoU_6_percent": 0.060372361143569364,
+        "IoU_7_percent": 29.24623140963466,
+        "IoU_8_percent": 23.152775951690053
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "missing_only_mean",
+        "mIoU_percent": 45.052325342039204
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_b1rob_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "clean",
+        "mIoU_percent": 61.290050253805894,
+        "IoU_0_percent": 97.84093580967675,
+        "IoU_1_percent": 86.71708017667184,
+        "IoU_2_percent": 70.96540137734313,
+        "IoU_3_percent": 72.82044348756251,
+        "IoU_4_percent": 38.72407298698757,
+        "IoU_5_percent": 33.35326576357425,
+        "IoU_6_percent": 28.551052295163466,
+        "IoU_7_percent": 65.5583453487794,
+        "IoU_8_percent": 57.07985503849413
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_b1rob_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "rgb_only",
+        "mIoU_percent": 57.81827251531113,
+        "IoU_0_percent": 97.4434630968958,
+        "IoU_1_percent": 83.48513995233435,
+        "IoU_2_percent": 57.69582589323864,
+        "IoU_3_percent": 70.56344183675294,
+        "IoU_4_percent": 36.68854542626199,
+        "IoU_5_percent": 33.33536194134309,
+        "IoU_6_percent": 30.29902419550122,
+        "IoU_7_percent": 61.21769629256409,
+        "IoU_8_percent": 49.63595400290811
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_b1rob_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "thermal_only",
+        "mIoU_percent": 52.982520183073376,
+        "IoU_0_percent": 97.11654494382047,
+        "IoU_1_percent": 80.12442693844301,
+        "IoU_2_percent": 67.31268889986369,
+        "IoU_3_percent": 63.872290152284435,
+        "IoU_4_percent": 26.159862570982405,
+        "IoU_5_percent": 25.234181517766675,
+        "IoU_6_percent": 33.13615362582348,
+        "IoU_7_percent": 51.02081569948057,
+        "IoU_8_percent": 32.86571729919573
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_b1rob_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "missing_only_mean",
+        "mIoU_percent": 55.40039634919225
+      }
+    ],
+    "status": "complete"
+  },
+  "test": {
+    "report": "/home/data/disk3/lhy/RGBT/outputs/eval_cmx_base_b1rob_ep500_test_missing_v1/missing_eval_summary.json",
+    "identity": {
+      "protocol": "cmx_missing_only_ss_v1",
+      "split": "test",
+      "manifest_sha256": "e961ebcd03f276c383d54155c8c63fbe8c842b6a463044c5aa79b9d63d9e742b",
+      "normalization": {
+        "protocol": "rgbt_robust_v1",
+        "seed": 42,
+        "mean": [
+          0.485,
+          0.456,
+          0.406
+        ],
+        "std": [
+          0.229,
+          0.224,
+          0.225
+        ],
+        "input_color_order": "RGB (explicit Pillow decoding; no implicit OpenCV channel swap)",
+        "missing": "zero normalized input tensor (not raw black pixel, not encoder feature)",
+        "conditions": {
+          "clean": {},
+          "rgb_only": {},
+          "thermal_only": {},
+          "low_light": {
+            "gamma": [
+              1.5,
+              2,
+              3
+            ],
+            "noise_sigma": [
+              0.01,
+              0.02,
+              0.04
+            ]
+          },
+          "glare": {
+            "radius_fraction": [
+              0.12,
+              0.2,
+              0.3
+            ],
+            "strength": [
+              0.7,
+              0.85,
+              1
+            ]
+          },
+          "motion_blur": {
+            "kernel_size": [
+              7,
+              15,
+              23
+            ]
+          },
+          "thermal_noise": {
+            "sigma": [
+              0.03,
+              0.07,
+              0.12
+            ]
+          },
+          "patch_drop": {
+            "area_fraction": [
+              0.05,
+              0.15,
+              0.3
+            ],
+            "raw_fill": 0
+          }
+        },
+        "severity_levels": [
+          1,
+          2,
+          3
+        ],
+        "evaluation": "single scale, no flip, native resolution; sum confusion across all images",
+        "zero_union_policy": "IoU=0 with fixed 9/15/14-class denominator; also report mean on classes present in GT",
+        "disclaimer": "Research-defined synthetic stress test; not real sensor-failure ground truth. No claim of official benchmark."
+      },
+      "checkpoints": {
+        "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_fp32_seed12345_v1/epoch_500.pth": "cb801b967e7155922f3e6909a9735c2ba66182bb2bf5626529183966990464e0",
+        "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_b1rob_fp32_seed12345_v1/epoch_500.pth": "8950604b98aa2f313b99152fd1dd069c013e21b24529a7940a921d1dd3d9d100"
+      },
+      "implementation_sha256": "d8514fb851eda585c549edfefe5af4d136656aa6f2f9bfd0354247206cc0ae85",
+      "limit": 0,
+      "precision": "fp32",
+      "TF32": false,
+      "color_order": "bgr",
+      "scales": [
+        1
+      ],
+      "flip": false,
+      "missing": "one entire normalized model input is exactly zero",
+      "conditions": [
+        "clean",
+        "rgb_only",
+        "thermal_only"
+      ],
+      "torch": "2.5.1+cu121",
+      "selection": "No automatic checkpoint selection; test must use a checkpoint fixed beforehand"
+    },
+    "overall_rows": [
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "clean",
+        "mIoU_percent": 58.558469129022775,
+        "IoU_0_percent": 98.30422111205318,
+        "IoU_1_percent": 90.0351512736973,
+        "IoU_2_percent": 75.16445702536183,
+        "IoU_3_percent": 64.7940488083248,
+        "IoU_4_percent": 47.515971448305415,
+        "IoU_5_percent": 32.92663417072866,
+        "IoU_6_percent": 10.409901354083697,
+        "IoU_7_percent": 51.44509946788545,
+        "IoU_8_percent": 56.430737500764685
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "rgb_only",
+        "mIoU_percent": 47.80154835432098,
+        "IoU_0_percent": 97.41056039491805,
+        "IoU_1_percent": 83.05800735371935,
+        "IoU_2_percent": 40.00761332861012,
+        "IoU_3_percent": 60.021113595932576,
+        "IoU_4_percent": 26.33060612873824,
+        "IoU_5_percent": 28.25352597952198,
+        "IoU_6_percent": 7.36176722761125,
+        "IoU_7_percent": 45.18871397811074,
+        "IoU_8_percent": 42.582027201726554
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "thermal_only",
+        "mIoU_percent": 45.09995730514426,
+        "IoU_0_percent": 96.98046641224339,
+        "IoU_1_percent": 72.66751113701288,
+        "IoU_2_percent": 70.50413373403735,
+        "IoU_3_percent": 37.628077460594696,
+        "IoU_4_percent": 36.441032026008166,
+        "IoU_5_percent": 10.830243616330463,
+        "IoU_6_percent": 4.543510797519778,
+        "IoU_7_percent": 26.888173951630794,
+        "IoU_8_percent": 49.41646661092079
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "missing_only_mean",
+        "mIoU_percent": 46.45075282973262
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_b1rob_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "clean",
+        "mIoU_percent": 58.32514058059044,
+        "IoU_0_percent": 98.35784018263932,
+        "IoU_1_percent": 90.47283776261283,
+        "IoU_2_percent": 74.90089864213985,
+        "IoU_3_percent": 66.41843509065819,
+        "IoU_4_percent": 48.49846059447988,
+        "IoU_5_percent": 29.191276692412536,
+        "IoU_6_percent": 6.566885666524122,
+        "IoU_7_percent": 55.55555555555556,
+        "IoU_8_percent": 54.96407503829168
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_b1rob_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "rgb_only",
+        "mIoU_percent": 53.84621256807824,
+        "IoU_0_percent": 97.9294210811292,
+        "IoU_1_percent": 88.02438102209017,
+        "IoU_2_percent": 62.345207412097245,
+        "IoU_3_percent": 62.86290966547172,
+        "IoU_4_percent": 34.762468977470924,
+        "IoU_5_percent": 32.49553755661958,
+        "IoU_6_percent": 4.597098409368992,
+        "IoU_7_percent": 50.7808833640739,
+        "IoU_8_percent": 50.81800562438246
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_b1rob_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "thermal_only",
+        "mIoU_percent": 52.39331616203041,
+        "IoU_0_percent": 97.80583402265604,
+        "IoU_1_percent": 86.10572994370493,
+        "IoU_2_percent": 71.51582072563556,
+        "IoU_3_percent": 56.81975485649361,
+        "IoU_4_percent": 40.67997599160828,
+        "IoU_5_percent": 22.27444269658019,
+        "IoU_6_percent": 5.827669988379872,
+        "IoU_7_percent": 38.407735858509945,
+        "IoU_8_percent": 52.1028813747053
+      },
+      {
+        "checkpoint": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_b1rob_fp32_seed12345_v1/epoch_500.pth",
+        "epoch": 500,
+        "group": "overall",
+        "condition": "missing_only_mean",
+        "mIoU_percent": 53.11976436505432
+      }
+    ],
+    "status": "complete"
+  },
+  "training": {
+    "epochs": 500,
+    "seed": 12345,
+    "precision": "fp32",
+    "allow_tf32": false,
+    "strong_augment": {
+      "clean_probability": 0.5,
+      "kind_probabilities": {
+        "dropout": 0.4,
+        "global": 0.3,
+        "local": 0.3
+      },
+      "rgb_gamma": [
+        1.2,
+        3
+      ],
+      "rgb_gain": [
+        0.65,
+        1
+      ],
+      "rgb_noise_sigma": [
+        0.005,
+        0.06
+      ],
+      "thermal_noise_sigma": [
+        0.01,
+        0.1
+      ],
+      "blur_kernels": [
+        3,
+        5,
+        7,
+        11,
+        15,
+        21
+      ],
+      "cutout_area_fraction": [
+        0.03,
+        0.25
+      ],
+      "glare_radius_fraction": [
+        0.08,
+        0.25
+      ],
+      "glare_strength": [
+        0.5,
+        1
+      ],
+      "reserved_families": [
+        "rain_streak",
+        "jpeg",
+        "thermal_contrast",
+        "thermal_local_inversion",
+        "thermal_fpn"
+      ]
+    },
+    "global_batch": 8
+  },
+  "run_json": "/home/data/disk3/lhy/RGBT/outputs/mfnet_b2_official_b1rob_fp32_seed12345_v1/run.json",
+  "epochs_measured": 500
+}

@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-08",
+  "source": "User-pasted server evaluation stdout; original server artifacts and checkpoint hashes have not been independently inspected.",
+  "units": "mIoU percent; differences are percentage points",
+  "metric_order": ["clean", "rgb_only", "thermal_only", "missing_only_mean"],
+  "data_root": "/home/data/disk3/lhy/RGBT/ir_seg_dataset_third_seed12345_v1",
+  "reported_evaluation": {"precision": "fp32", "allow_tf32": true, "color_order": "BGR", "scales": [1.0], "flip": false},
+  "ce": {
+    "server_code_directory": "/home/data/disk3/lhy/RGBT/RG",
+    "checkpoint": "../outputs/m4b_cmx_third_pclean_fp32_tf32_seed12345_400ep_v1/best.pth",
+    "best_epoch": 350,
+    "val": {"overall": [53.5807, 51.6103, 42.8317, 47.2210], "day": [48.9613, 47.7232, 40.2018, 43.9625], "night": [53.7706, 48.1725, 45.6206, 46.8966]},
+    "test": {"overall": [51.4147, 47.0474, 48.4089, 47.7281], "day": [45.7984, 45.4487, 41.5168, 43.4827], "night": [52.6558, 45.0277, 50.3402, 47.6840]}
+  },
+  "nckd": {
+    "server_code_directory": "/home/data/disk3/lhy/RGBT/rgf-dk",
+    "checkpoint": "../outputs/m4b_cmx_third_pclean_nckd_fp32_tf32_seed12345_400ep_v1/best.pth",
+    "best_epoch": 300,
+    "val": {"overall": [53.9856, 51.8735, 43.7894, 47.8315], "day": [49.6690, 49.1629, 40.1246, 44.6438], "night": [53.4695, 47.7753, 47.1014, 47.4384]},
+    "test": {"overall": [51.9568, 46.9875, 47.6747, 47.3311], "day": [45.9415, 45.2300, 40.0223, 42.6262], "night": [52.9976, 45.6545, 50.9341, 48.2943]}
+  }
+}

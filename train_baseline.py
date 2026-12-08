@@ -1,4 +1,4 @@
-"""torchrun 入口：CMX B2 / RGF-CMX，独立可恢复训练；训练期间不访问 test 图像。"""
+"""torchrun 入口：CMX B2 / RGF-CMX / M4-B，独立可恢复训练；训练期间不访问 test 图像。"""
 import argparse
 import json
 import os
@@ -76,16 +76,27 @@ def main():
         cfg["workers_per_rank"] = args.workers
     official=cfg.get("selection")=="official_periodic"
     rgf = cfg.get("model", "cmx") == "rgf_cmx"
+    m4b = cfg.get("model") == "m4b_cmx"
+    branched = rgf or m4b
+    nckd = cfg.get("nckd") is not None
+    if nckd and not m4b:
+        raise ValueError("NCKD currently supports M4-B only")
+    strong = rgf and "strong_augment" in cfg
     if rgf:
-        if not official or any(k in cfg for k in ["strong_augment", "missing_augment"]):
-            raise ValueError("RGF currently implements P-Clean with the new-base geometry only")
+        if not official or "missing_augment" in cfg:
+            raise ValueError("RGF supports P-Clean or strong_augment on the new-base geometry")
+    if m4b and (not official or "missing_augment" in cfg or "strong_augment" in cfg):
+        raise ValueError("M4-B currently supports P-Clean on the new-base geometry only")
+    if strong:
+        from rgbt.b1_official import RGFStrongTrainDataset, validate_strong_recipe
+        strong_probabilities = validate_strong_recipe(cfg["strong_augment"])
     if official:
         if (cfg.get("backbone"),cfg.get("decoder_embed_dim"),cfg["dataset"],cfg["classes"])!=("mit_b2",512,"mfnet",9):raise ValueError("official path is MFNet MiT-B2/MLP512 only")
         official_checkpoint_due(cfg["epochs"],cfg)
     # 数据/权重错误也在初始化通信组之前发现，避免伴随无关NCCL清理警告。
     protocol = read_json(Path(__file__).parent / "protocols/robust_v1.json")
     if args.verify_data:
-        verify_files(args.data, meta, ["train"] + (["val"] if cfg["dataset"] == "mfnet" and (not official or rgf) else []))
+        verify_files(args.data, meta, ["train"] + (["val"] if cfg["dataset"] == "mfnet" and (not official or branched) else []))
     actual_sha = sha256(args.pretrained)
     if cfg.get("pretrained_sha256") and cfg["pretrained_sha256"] != actual_sha:
         raise ValueError("ImageNet 权重 SHA256 不符")
@@ -96,17 +107,17 @@ def main():
     seed = cfg["seed"]
     random.seed(seed)
     np.random.seed(seed)
-    model_seed = seed if rgf else local if official and world>1 else seed
+    model_seed = seed if branched else local if official and world>1 else seed
     torch.manual_seed(model_seed)
     torch.cuda.manual_seed_all(model_seed)
     backends = configure_backends(cfg)
-    dataset = TrainDataset(args.data, cfg, protocol)
+    dataset = (RGFStrongTrainDataset if strong else TrainDataset)(args.data, cfg, protocol)
     sampler = EpochTaggedSampler(DistributedSampler(dataset, num_replicas=world, rank=rank, shuffle=official))
     loader_settings = train_loader_options(cfg)
     loader_generator = torch.Generator().manual_seed(seed + rank)
     loader = DataLoader(dataset, batch_size=cfg["global_batch"] // world, sampler=sampler,
                         generator=loader_generator, **loader_settings)
-    model = build_model(cfg["classes"], sync_bn=world > 1, kind=cfg.get("model", "cmx"))
+    model = build_model(cfg["classes"], sync_bn=world > 1, kind=cfg.get("model", "cmx"), nckd=cfg.get("nckd"))
     init_report = load_imagenet(model, args.pretrained)
     model.to(device)
     optimizer = torch.optim.AdamW(parameter_groups(model, cfg["weight_decay"]), lr=cfg["lr"], betas=(0.9, 0.999))
@@ -133,6 +144,26 @@ def main():
                    checkpoint_selection="val_missing_only_mean", official_periodic=False,
                    loss="CE_F + 0.5 CE_R + 0.5 CE_T; P-Clean only",
                    note="New joint-training model from ImageNet; independent encoders without FRM/FFM; not frozen BSR-T1 or original CMX")
+    if strong:
+        run.update(augmentation_marginals=strong_probabilities,
+                   augmentation="Original B1 recipe after unchanged BGR/OpenCV geometry; seed/epoch/sample_id; normalized-zero missing",
+                   loss="CE_F(both present) + 0.5 CE_R(R present) + 0.5 CE_T(T present); per-head global valid-pixel mean; no distillation",
+                   ddp_find_unused_parameters=True)
+    if m4b:
+        run.update(model="m4b_cmx", normalization="9 SyncBN (DDP) / BN (single GPU) in FFMs/fused head; GN16 single heads; encoder LayerNorm",
+                   evaluation="BGR native SS/no flip; val overall two-missing mean selects best; no test access; TF32 follows recorded flags",
+                   checkpoint_selection="val_missing_only_mean", official_periodic=False,
+                   loss="CE_F + 0.5 CE_R + 0.5 CE_T; P-Clean only; no distillation",
+                   data_root=str(Path(args.data).resolve()),
+                   split_sample_counts={s: len(meta["splits"][s]) for s in ("train", "val", "test")},
+                   note="ImageNet initialization; independent raw encoder pyramids; separate MLP256 single heads; original parallel FFMs + MLP512; no FRM writeback")
+    if nckd:
+        run.update(loss="CE_F + 0.5 CE_R + 0.5 CE_T + alpha * (NCKD_R + NCKD_T)/2",
+                   distillation={**cfg["nckd"], "teacher": "same-forward train-mode fused logits, detached",
+                                 "denominator": "all globally valid GT pixels, not selected pixels",
+                                 "student_branches": ["rgb_only", "thermal_only"],
+                                 "extra_encoder_forward": False},
+                   benchmark_nckd_active=bool(args.benchmark_epochs))
     out = Path(args.output)
     # 仅 rank0 检查，再广播；否则快 rank 先写 run.json 会使慢 rank 误认为目录已被使用。
     problem = ["输出已有 run.json，请换目录或显式 --resume" if rank == 0 and
@@ -161,10 +192,10 @@ def main():
         print(json.dumps({k:run[k] for k in ["world_size", "per_gpu_batch", "steps_per_epoch", "planned_updates", "benchmark_only", "backends", "train_loader"]}), flush=True)
     if world > 1:
         dist.barrier()
-    wrapped = DistributedDataParallel(model, device_ids=[local], find_unused_parameters=False,
+    wrapped = DistributedDataParallel(model, device_ids=[local], find_unused_parameters=strong,
                                       broadcast_buffers=not rgf) if world > 1 else model
     # rank-specific dropout RNG; augmentation uses independent, stateless sample seeds.
-    if not official or rgf:
+    if not official or branched:
         torch.manual_seed(seed + rank)
         torch.cuda.manual_seed(seed + rank)
     if resume_rng:
@@ -185,15 +216,25 @@ def main():
         torch.cuda.synchronize()
         began = time.perf_counter()
         loss_sum = 0.0
-        for step, (a, b, gt) in enumerate(loader):
+        if nckd:
+            loss_stats_sum = torch.zeros(8, dtype=torch.float64, device=device)
+        for step, batch in enumerate(loader):
+            a, b, gt = batch[:3]
             current = epoch * dataset.steps + step
             lr = cfg["lr"] * (current / max(1, warmup) if current < warmup else (1 - current / total_steps) ** cfg["lr_power"])
             if not official:
                 for group in optimizer.param_groups:group["lr"] = lr
             a, b, gt = a.to(device, non_blocking=True), b.to(device, non_blocking=True), gt.to(device, non_blocking=True)
+            availability = batch[3].to(device, non_blocking=True) if strong else None
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast("cuda", dtype=torch.float16, enabled=amp):
-                loss = wrapped(a, b, gt)
+                if nckd:
+                    # Benchmark the active path, rather than 3 zero-weight warmup epochs.
+                    progress = cfg["nckd"]["warmup_end_epoch"] if args.benchmark_epochs else epoch + (step + 1) / len(loader)
+                    loss = wrapped(a, b, gt, progress=progress)
+                    loss_stats_sum += model.loss_stats.double()
+                else:
+                    loss = wrapped(a, b, gt, availability=availability) if strong else wrapped(a, b, gt)
             finite = torch.isfinite(loss.detach()).to(torch.int32)
             if world > 1:
                 dist.all_reduce(finite, op=dist.ReduceOp.MIN)
@@ -210,7 +251,8 @@ def main():
             update_count += int(not skipped)
             loss_sum += float(loss.detach())
             if rank == 0 and (step % 25 == 0 or step + 1 == len(loader)):
-                print(f"epoch={epoch+1}/{cfg['epochs']} step={step+1}/{len(loader)} loss={float(loss.detach()):.5f} lr={lr:.8g} skipped_amp={skipped_updates}", flush=True)
+                extra = f" nckd={float(model.loss_stats[3]):.5f} alpha={float(model.loss_stats[4]):.4f}" if nckd else ""
+                print(f"epoch={epoch+1}/{cfg['epochs']} step={step+1}/{len(loader)} loss={float(loss.detach()):.5f} lr={lr:.8g} skipped_amp={skipped_updates}{extra}", flush=True)
         torch.cuda.synchronize()
         elapsed = time.perf_counter() - began
         numbers = torch.tensor([elapsed, torch.cuda.max_memory_allocated() / 1024 ** 3,
@@ -222,14 +264,22 @@ def main():
                "samples_per_second": len(dataset) / elapsed, "max_rank_peak_allocated_GiB": peak,
                "max_rank_peak_reserved_GiB": reserved, "rank0_mean_loss": loss_sum / len(loader),
                "updates": update_count, "skipped_amp_updates": skipped_updates}
+        if nckd:
+            if world > 1:
+                dist.all_reduce(loss_stats_sum)
+            stats = loss_stats_sum.tolist()
+            names = ("mean_ce_f", "mean_ce_r", "mean_ce_t", "mean_nckd",
+                     "mean_alpha", "mean_weighted_nckd")
+            row["distillation"] = {k: stats[i] / (world * len(loader)) for i, k in enumerate(names)}
+            row["distillation"]["teacher_selected_fraction"] = stats[6] / max(1, stats[7]) if stats[4] > 0 else None
         is_best = False
-        should_val = (rgf and not args.benchmark_epochs and
+        should_val = (branched and not args.benchmark_epochs and
                       ((epoch + 1) % cfg["eval_every"] == 0 or epoch + 1 == end_epoch)) or (
                      not official and cfg["dataset"] == "mfnet" and ((args.benchmark_epochs and epoch + 1 == end_epoch) or
                      (not args.benchmark_epochs and ((epoch + 1) % cfg["eval_every"] == 0 or epoch + 1 == end_epoch))))
         if should_val:
             vt = time.perf_counter()
-            if rgf:
+            if branched:
                 from rgbt.rgf_eval import evaluate
                 row["validation"] = evaluate(model, args.data, meta, protocol, "val", device, rank, world)
                 metric = row["validation"]["missing_only_mean"]["overall"]
@@ -260,7 +310,7 @@ def main():
                 if official and not args.benchmark_epochs and official_checkpoint_due(epoch+1,cfg):
                     atomic_save(out/f"epoch_{epoch+1}.pth",{"model":model.state_dict(),"epoch":epoch+1,"run":run})
                 if is_best and not args.benchmark_epochs:
-                    metric_name = "val_missing_only_mean" if rgf else "val_mIoU9"
+                    metric_name = "val_missing_only_mean" if branched else "val_mIoU9"
                     atomic_save(out / "best.pth", {"model": model.state_dict(), "epoch": epoch + 1,
                                 "run": run, metric_name: best})
             if world > 1:

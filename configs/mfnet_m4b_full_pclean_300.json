@@ -1,0 +1,42 @@
+{
+  "protocol": "m4b_cmx_mfnet_full_pclean_300ep_v1",
+  "dataset": "mfnet",
+  "classes": 9,
+  "backbone": "mit_b2",
+  "decoder_embed_dim": 512,
+  "seed": 12345,
+  "global_batch": 8,
+  "epochs": 300,
+  "lr": 6e-05,
+  "weight_decay": 0.01,
+  "lr_power": 0.9,
+  "warmup_epochs": 10,
+  "train_scales": [
+    0.5,
+    0.75,
+    1,
+    1.25,
+    1.5,
+    1.75
+  ],
+  "crop_size": [
+    480,
+    640
+  ],
+  "precision": "fp32",
+  "cudnn_benchmark": true,
+  "deterministic": false,
+  "allow_tf32": true,
+  "train_repeat": 1,
+  "selection": "official_periodic",
+  "checkpoint_start_epoch": 250,
+  "checkpoint_step": 25,
+  "eval_every": 25,
+  "workers_per_rank": 4,
+  "persistent_workers": true,
+  "prefetch_factor": 2,
+  "pretrained_sha256": "ced22617efb7bae3c34ad0a80f20a9b8afb4d27368cb0835a23456baa9d0e092",
+  "model": "m4b_cmx",
+  "checkpoint_selection": "val_missing_only_mean",
+  "purpose": "Full MFNet train784/val392/test393; independent raw MiT-B2 pyramids, separate GN MLP256 single heads, original parallel FFM and MLP512 fusion; P-Clean; 300 epochs; FP32/TF32"
+}

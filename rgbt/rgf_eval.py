@@ -20,7 +20,7 @@ def evaluate(model, root, meta, protocol, split, device, rank=0, world=1, limit=
         rgb, thermal, gt = load_official_pair(root, item)
         a, b = [torch.from_numpy(np.ascontiguousarray(normalize_hwc(x, protocol).transpose(2, 0, 1)[None], dtype=np.float32)).to(device)
                 for x in (rgb, thermal)]
-        # With eval GN/dropout, each single logit is identical to routing only
+        # With eval normalization/dropout, each single logit is identical to routing only
         # that healthy input. Reuse one encoder pass per modality for all metrics.
         logits = model.forward_all(a, b)
         groups = (0, 1 if item.endswith('D') else 2)

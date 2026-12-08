@@ -38,15 +38,19 @@ def pad_center(a,shape,value=0):
     return cv.copyMakeBorder(a,*margin,cv.BORDER_CONSTANT,value=value),margin
 
 
-def train_preprocess(rgb,t,gt,config,protocol,seed):
+def train_preprocess(rgb,t,gt,config,protocol,seed,*,crop_transform=None):
     cv=cv_module();rng=random.Random(int(seed))
     if rng.random()>=.5:rgb,gt,t=cv.flip(rgb,1),cv.flip(gt,1),cv.flip(t,1)
     scale=rng.choice(config['train_scales']);h,w=rgb.shape[:2];size=(int(w*scale),int(h*scale))
     rgb=cv.resize(rgb,size,interpolation=cv.INTER_LINEAR);gt=cv.resize(gt,size,interpolation=cv.INTER_NEAREST);t=cv.resize(t,size,interpolation=cv.INTER_LINEAR)
+    raw_rgb,raw_t=rgb,t
     rgb=normalize_hwc(rgb,protocol);t=normalize_hwc(t,protocol);h,w=gt.shape;ch,cw=config['crop_size']
     # Inclusive upper endpoint mirrors generate_random_crop_pos in public source.
     y=rng.randint(0,h-ch+1) if h>ch else 0;x=rng.randint(0,w-cw+1) if w>cw else 0
-    rgb,_=pad_center(rgb[y:y+ch,x:x+cw],(ch,cw));t,_=pad_center(t[y:y+ch,x:x+cw],(ch,cw));gt,_=pad_center(gt[y:y+ch,x:x+cw],(ch,cw),255)
+    rgb,t=rgb[y:y+ch,x:x+cw],t[y:y+ch,x:x+cw]
+    if crop_transform is not None:
+        rgb,t=crop_transform(raw_rgb[y:y+ch,x:x+cw],raw_t[y:y+ch,x:x+cw],rgb,t)
+    rgb,_=pad_center(rgb,(ch,cw));t,_=pad_center(t,(ch,cw));gt,_=pad_center(gt[y:y+ch,x:x+cw],(ch,cw),255)
     return np.ascontiguousarray(rgb.transpose(2,0,1),dtype=np.float32),np.ascontiguousarray(t.transpose(2,0,1),dtype=np.float32),np.ascontiguousarray(gt,dtype=np.int64)
 
 

@@ -1,5 +1,9 @@
 # RGB-T CMX 基线与鲁棒性评测
 
+新增M4-B三分之一数据实验（RGF-CMX分支）：独立双编码器、独立GN单流头、原版并行FFM融合，P-Clean/400轮/TF32；训练261、val131、test131。完整同步、测速、训练和val/test命令见 [README_M4B.md](README_M4B.md)。原RGF/B1配置保留。
+
+M4-B另新增纯NCKD对照，仍用同一1/3数据和400轮预算，纯CE配置保留。融合logits同次detach教两路单流，T=2、正确且置信度>0.5、前景4/背景0.25、20～60轮启用至总权重0.5。命令见 [README_M4B_NCKD.md](README_M4B_NCKD.md)。
+
 ## 当前本机路径（2026-12-03）
 
 代码、整理数据、预训练权重现在分开放置：
@@ -843,3 +847,7 @@ CUDA_VISIBLE_DEVICES=6 python -u eval_cmx_official.py \
 ## RGF-CMX：共享单流头与区域门控融合（2026-12-07）
 
 用户回到main后新增此方案，BSR保留在另一分支。新模型严格独立双MiT-B2、四尺度256维专属投影、共享GN单流MLP256头、区域门控及零初始化残差、独立GN融合MLP512头。P-Clean、400轮、FP32/TF32开启，沿用现有训练入口，配置为`configs/mfnet_rgf_pclean_400.json`。测速、正式训练及val/test命令见[README_RGF.md](README_RGF.md)。无需新建或修改环境；本轮仅完成本地实现，没有启动服务器任务。
+
+### RGF+B1（RGF-CMX分支）
+
+新增`configs/mfnet_rgf_b1_400.json`，复用原B1的期望50%Clean/20%Missing/30%Degraded，400轮、FP32/TF32开启，无蒸馏。Missing只计算有效单流CE，Clean/Degraded计算三头CE；每头按全局有效像素归一化。完整同步清单与测速/训练/val/test命令见[README_RGF_B1.md](README_RGF_B1.md)。

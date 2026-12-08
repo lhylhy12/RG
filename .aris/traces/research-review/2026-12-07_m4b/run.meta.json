@@ -1,0 +1,15 @@
+{
+  "skill": "research-review",
+  "run_id": "2026-12-07_m4b",
+  "project_dir": "F:/RGBT/RGBT_CMX",
+  "reviewer_backend": "codex",
+  "resolved_route": {
+    "backend": "codex",
+    "model": "gpt-6-astra",
+    "effort": "ultra",
+    "transport": "native"
+  },
+  "executor_model": null,
+  "executor_family": "openai",
+  "date": "2026-12-07"
+}

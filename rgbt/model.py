@@ -23,7 +23,13 @@ def state_dict_from_checkpoint(path):
     return {k.removeprefix("module."): v for k, v in raw.items()}
 
 
-def build_model(classes, sync_bn=False, kind="cmx"):
+def build_model(classes, sync_bn=False, kind="cmx", nckd=None):
+    if nckd is not None and kind != "m4b_cmx":
+        raise ValueError('NCKD currently supports M4-B only')
+    if kind == "m4b_cmx":
+        from .m4b_cmx import M4B_CMX
+        model = M4B_CMX(classes, nckd=nckd)
+        return nn.SyncBatchNorm.convert_sync_batchnorm(model) if sync_bn else model
     if kind == "rgf_cmx":
         from .rgf_cmx import RGF_CMX
         return RGF_CMX(classes)

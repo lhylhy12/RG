@@ -14,8 +14,9 @@ from rgbt.model import build_model
 from rgbt.rgf_eval import CONDITIONS, GROUPS, evaluate
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
+def main(model_kind='rgf_cmx'):
+    model_name = 'M4-B' if model_kind == 'm4b_cmx' else 'RGF-CMX'
+    p = argparse.ArgumentParser(description=f'Evaluate a fixed {model_name} checkpoint on clean/RGB-only/Thermal-only.')
     p.add_argument('--data', required=True)
     p.add_argument('--checkpoint', required=True)
     p.add_argument('--split', choices=['val', 'test'], default='val')
@@ -30,13 +31,15 @@ def main():
         raise ValueError('Use a new output directory')
     saved = torch.load(args.checkpoint, map_location='cpu', weights_only=True)
     cfg = saved['run']['config']
-    if cfg.get('model') != 'rgf_cmx':
-        raise ValueError('Expected an RGF-CMX checkpoint')
+    if cfg.get('model') != model_kind:
+        raise ValueError(f'Expected a {model_kind} checkpoint')
+    if cfg.get('nckd') is not None:
+        model_name += '+NCKD'
     allow_tf32 = bool(cfg.get('allow_tf32', True))
     torch.backends.cuda.matmul.allow_tf32 = allow_tf32
     torch.backends.cudnn.allow_tf32 = allow_tf32
     torch.backends.cudnn.benchmark = True
-    model = build_model(9, kind='rgf_cmx')
+    model = build_model(9, kind=model_kind)
     model.load_state_dict({k.removeprefix('module.'): v for k, v in saved['model'].items()}, strict=True)
     epoch = saved['epoch']
     del saved
@@ -51,6 +54,8 @@ def main():
                          'mIoU_percent': None if metric is None else metric * 100})
     out.mkdir(parents=True, exist_ok=True)
     write_json(out / 'missing_eval_summary.json', {'checkpoint': str(Path(args.checkpoint).resolve()),
+        'model': model_name, 'data_root': str(Path(args.data).resolve()),
+        'training_distillation': cfg.get('nckd'),
         'epoch': epoch, 'split': args.split, 'precision': 'fp32', 'allow_tf32': allow_tf32,
         'color_order': 'BGR', 'scales': [1.0], 'flip': False,
         'evaluation': 'Reuse independent per-modality features in eval mode for three equivalent branch predictions',
@@ -61,7 +66,7 @@ def main():
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    lines = [f'RGF-CMX / {args.split} / epoch {epoch} / FP32 / TF32={allow_tf32} / BGR / native SS / no flip']
+    lines = [f'{model_name} / {args.split} / epoch {epoch} / FP32 / TF32={allow_tf32} / BGR / native SS / no flip']
     for row in rows:
         value = row['mIoU_percent']
         lines.append(f"{row['group']} / {row['condition']} / " + ('NA' if value is None else f'{value:.4f}'))

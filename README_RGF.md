@@ -67,3 +67,7 @@ CUDA_VISIBLE_DEVICES=0 python tools/eval_rgf_missing.py \
 本地仅做必要的CPU前向/反传检查：两路预训练各332项、总664项完整加载；零残差初始化、无BN、三路形状、加权CE、两种缺失填充和单路跳过另一编码器均通过。全部可训练参数有梯度。参数量51,592,602。没有增加测试文件/审计流程，没有安装环境或启动服务器；CUDA/DDP速度与显存仍以三轮实测为准，不能根据参数量保证比冻结T1更快。
 
 同步文件：修改`rgbt/model.py`、`train_baseline.py`；新增`rgbt/rgf_cmx.py`、`rgbt/rgf_eval.py`、`configs/mfnet_rgf_pclean_400.json`、`tools/eval_rgf_missing.py`。
+
+## 后续B1训练
+
+已新增独立`configs/mfnet_rgf_b1_400.json`，复用原B1的50%Clean/20%Missing/30%Degraded配方；按模态可用性计算分支CE，不加蒸馏。原P-Clean配置及路径保留。完整同步文件、测速、400轮训练与val/test命令见[README_RGF_B1.md](README_RGF_B1.md)。
