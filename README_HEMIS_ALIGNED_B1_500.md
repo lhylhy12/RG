@@ -1,3 +1,7 @@
+> **Active budget changed on 2026-12-08:** both jobs now resume toward total300 epochs.
+> See [README_B1_300_RESUME.md](README_B1_300_RESUME.md) for active paths, the shared
+> LR curve and the preserved500-epoch provenance. The500-epoch recipe below is historical.
+
 # E5: HeMIS-Aligned GN-FFM Shared-512 + B1
 
 Branch `HeMIS-Aligned-GN-FFM-Shared-512-B1` starts from `main` (`bf99d5c`).

@@ -13,6 +13,7 @@ from torch.nn.parallel import DistributedDataParallel
 from torch.utils.data import DataLoader, DistributedSampler
 
 from rgbt.b1_models import build_b1_model
+from rgbt.b1_schedule import learning_rate
 from rgbt.b1_objective import STATE_NAMES, TASK_WEIGHTS
 from rgbt.b1_sample_data import SampleB1Dataset, set_b1_epoch
 from rgbt.common import digest, read_json, sha256, write_json
@@ -139,6 +140,8 @@ def main():
                     'world_size', 'initial_state_sha256', 'smoke_only', 'steps_per_epoch'):
             if saved['run'].get(key) != run.get(key):
                 raise ValueError('Resume condition changed: ' + key)
+        if saved['run'].get('budget_transition'):
+            run['budget_transition'] = saved['run']['budget_transition']
         model.load_state_dict(saved['model'], strict=True)
         optimizer.load_state_dict(saved['optimizer'])
         epoch0, updates = saved['epoch'], saved['updates']
@@ -162,7 +165,6 @@ def main():
         random.setstate(resumed_rng['python'])
         generator.set_state(resumed_rng['loader'])
     end = min(cfg['epochs'], args.stop_after_epoch or cfg['epochs'])
-    total, warmup = cfg['epochs'] * steps, cfg['warmup_epochs'] * steps
     for epoch in range(epoch0, end):
         set_b1_epoch(dataset, sampler, epoch)
         plan = dataset.input_plan(epoch + 1)
@@ -177,8 +179,7 @@ def main():
             if step >= steps:
                 break
             current = epoch * steps + step
-            lr = cfg['lr'] * (current / max(1, warmup) if current < warmup else
-                              (1 - current / total) ** cfg['lr_power'])
+            lr = learning_rate(cfg, current, steps)
             for group in optimizer.param_groups:
                 group['lr'] = lr
             a, b, target, states = (x.to(device, non_blocking=True) for x in batch)
